@@ -269,7 +269,7 @@ def demap(symbols, n_bpsc):
     if n_bpsc == 2:
         return np.column_stack([sym.real < 0, sym.imag < 0]).ravel().astype(int)
     if n_bpsc == 4:
-        lvl = np.array([3, 1, -1, -3], dtype=float) * np.sqrt(10)
+        lvl = np.array([3, 1, -1, -3], dtype=float)
         i = np.argmin(np.abs(sym.real[:, None] * np.sqrt(10) - lvl[None, :]), axis=1)
         q = np.argmin(np.abs(sym.imag[:, None] * np.sqrt(10) - lvl[None, :]), axis=1)
         bits = np.zeros((len(sym), 4), dtype=int)
@@ -277,7 +277,7 @@ def demap(symbols, n_bpsc):
         bits[:, 2], bits[:, 3] = q >> 1, q & 1
         return bits.ravel()
     if n_bpsc == 6:
-        lvl = np.array([7, 5, 3, 1, -1, -3, -5, -7], dtype=float) * np.sqrt(42)
+        lvl = np.array([7, 5, 3, 1, -1, -3, -5, -7], dtype=float)
         i = np.argmin(np.abs(sym.real[:, None] * np.sqrt(42) - lvl[None, :]), axis=1)
         q = np.argmin(np.abs(sym.imag[:, None] * np.sqrt(42) - lvl[None, :]), axis=1)
         bits = np.zeros((len(sym), 6), dtype=int)
@@ -347,7 +347,7 @@ def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=Non
     psdu = ((np.arange(psdu_len) * 37 + 11) % 256).astype(np.uint8)
     data_syms, scrambled = encode_psdu(psdu, encoding_name, seed)
 
-    sig = encode_signal_field(rf, psdu_len + 10, encoding_name)   # comprimento do PSDU em bytes
+    sig = encode_signal_field(rf, psdu_len, encoding_name)   # comprimento do PSDU em bytes
     syms = [ofdm_symbol(ofdm_put(sig, 1, 0))]
     for i, s in enumerate(data_syms):
         syms.append(ofdm_symbol(ofdm_put(s, n_bpsc, i + 1)))
@@ -362,12 +362,19 @@ def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=Non
         "n_data_syms": len(data_syms),
         "encoding": encoding_name,
         "rate_field": rf,
-        "length": psdu_len + 10,
+        "length": psdu_len,
         "stf_start": 0,
         "lts_start": 160,
         "signal_start": 320,
         "data_start": 400,
     }
+
+
+def make_signal_frame(rate_field, length):
+    """STF + LTS + SIGNAL (sem dados): serve para testar o SIGNAL de todas as taxas."""
+    sig = encode_signal_field(rate_field, length, None)
+    wf = np.concatenate([stf(), lts(), ofdm_symbol(ofdm_put(sig, 1, 0))])
+    return wf / np.sqrt(np.mean(np.abs(wf) ** 2))
 
 
 # --------------------------------------------------------------------------- #
@@ -552,6 +559,14 @@ def frame_equalizer(symbols, bw=20e6, freq=5.18e9, eps0=0.0, algo="LS",
     return out, metrics, d_H
 
 
+def decode_data(symbols48, encoding_name):
+    """Demodula + desentrelaça + Viterbi os símbolos de dados de uma trama."""
+    rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
+    bits = np.concatenate([demap(s, n_bpsc) for s in symbols48])
+    deint = interleave(bits, n_bpsc, n_cbps, reverse=True)
+    return viterbi_decode(deint[: (len(deint) // 2) * 2])
+
+
 def decode_signal(rx_bits48):
     """frame_equalizer_impl.cc::decode_signal_field + parse_signal."""
     # desentrelaçar = inverter o padrão (interleave faz out[k] = in[first[k]])
@@ -584,8 +599,12 @@ def receive(s, threshold=0.8, min_plateau=2, n_win=48, sync_length=240, delay=24
     sl = sync_long(x, sync_length=sync_length, delay=delay)
     y = sync_long_copy(x, sl["frame_start"], sl["df"])
     syms = strip_cp(y)
+    # O Sync Short já corrigiu o fluxo, portanto o desvio que sobra para o
+    # equalizador compensar é o que o Sync Long mede (df_long). O módulo passa
+    # d_freq_offset_short - d_freq_offset; com o fluxo já corrigido as duas
+    # estimativas coincidem em módulo e é o resíduo que interessa.
     eq, metrics, H = frame_equalizer(syms, bw=bw, freq=freq,
-                                     eps0=(df_short - sl["df"]) * bw / (2 * np.pi * freq))
+                                     eps0=sl["df"] * bw / (2 * np.pi * freq))
     sig_bits = demap(eq[0], 1) if eq else None
     sig = decode_signal(sig_bits) if sig_bits is not None else None
     return dict(ok=True, t0=t0, df_short=df_short, frame_start=sl["frame_start"],
