@@ -95,17 +95,25 @@ def stf():
               4: 1, 8: -1, 12: 1, 16: -1, 20: -1, 24: 1}
     for k, v in values.items():
         S[(k + 32) % 64] = v * (1 + 1j) * np.sqrt(13.0 / 6.0)
-    t = np.fft.ifft(S)[:16]
+    # convenção do módulo: DC na amostra 32 -> ifft com ifftshift
+    t = np.fft.ifft(np.fft.ifftshift(S))[:16]
     return np.tile(t, 10)
 
 
 def lts():
-    """Preâmbulo longo: GI de 32 + 2 copias de 64 amostras (160 amostras, 8 us)."""
-    return np.concatenate([LONG[-32:], LONG, LONG])
+    """
+    Preâmbulo longo: GI de 32 + 2 copias de 64 amostras (160 amostras, 8 us).
+    O transmissor do módulo constrói o LTS no domínio da frequência (base::LONG,
+    os ±1), portanto as amostras são ifft(LONG_F). A tabela LONG de sync_long.cc
+    é a referência do filtro emparelhado, desviada de uma amostra.
+    """
+    t = np.fft.ifft(np.fft.ifftshift(LONG_F))
+    t *= np.sqrt(N_FFT / np.sum(np.abs(LONG_F) ** 2))
+    return np.concatenate([t[-32:], t, t])
 
 
 def ofdm_symbol(X):
-    x = np.fft.ifft(X)
+    x = np.fft.ifft(np.fft.ifftshift(X))
     return np.concatenate([x[-N_CP:], x])
 
 
@@ -123,7 +131,15 @@ ENCODINGS = {
     "QAM64_2_3": (0x01, 6, 288, 192),
     "QAM64_3_4": (0x03, 6, 288, 216),
 }
-RATE_TO_ENCODING = {v[0]: k for k, v in ENCODINGS.items()}
+# O transmissor escreve os 4 bits do RATE com o MSB primeiro (signal_field_impl.cc),
+# mas parse_signal() reconstrói o valor com o bit 0 como LSB. Um rate_field de
+# transmissor 0x0D (13) chega portanto ao recetor como 11. Esta tabela é a dos
+# valores que parse_signal() vê (os case do switch em frame_equalizer_impl.cc).
+RX_RATE_TO_ENCODING = {
+    11: "BPSK_1_2", 15: "BPSK_3_4", 10: "QPSK_1_2", 14: "QPSK_3_4",
+    9: "QAM16_1_2", 13: "QAM16_3_4", 8: "QAM64_2_3", 12: "QAM64_3_4",
+}
+RATE_TO_ENCODING = RX_RATE_TO_ENCODING
 
 
 # --------------------------------------------------------------------------- #
@@ -170,13 +186,13 @@ def viterbi_decode(bits):
             m = metric[state] + (o0 ^ r0) + (o1 ^ r1)
             if m < new[nxt]:
                 new[nxt] = m
-                history[t, nxt] = bit
+                history[t, nxt] = state      # estado *anterior*, não o bit
         metric = new
     state = 0                      # bits de cauda forçam o estado final a 0
     out = np.zeros(n, dtype=int)
     for t in range(n - 1, -1, -1):
-        out[t] = history[t, state]
-        state = ((history[t, state] << 6) | state) >> 1
+        out[t] = state >> 5        # nxt = (bit << 5) | (prev >> 1)
+        state = history[t, state]
     return out
 
 
@@ -184,18 +200,26 @@ def viterbi_decode(bits):
 # Entrelaçamento / desentrelaçamento (utils.cc::interleave)
 # --------------------------------------------------------------------------- #
 def interleave(bits, n_bpsc, n_cbps, reverse=False):
+    """
+    Entrelaçador 802.11a (utils.cc::interleave), duas permutações:
+        i = (n_cbps/16)*(k mod 16) + floor(k/16)
+        j = s*floor(i/s) + (i + n_cbps - floor(16*i/n_cbps)) mod s,  s = max(n_bpsc/2, 1)
+        out[k] = in[j(i(k))]
+    Com reverse=True aplica a permutação inversa (desentrelaçamento).
+    """
     bits = np.asarray(bits, dtype=int)
     s = max(n_bpsc // 2, 1)
-    first = [s * (j // s) + ((j + int(np.floor(16.0 * j / n_cbps))) % s) for j in range(n_cbps)]
-    second = [16 * i - (n_cbps - 1) * int(np.floor(16.0 * i / n_cbps)) for i in range(n_cbps)]
+    first = [(n_cbps // 16) * (k % 16) + k // 16 for k in range(n_cbps)]
+    second = [s * (i // s) + (i + n_cbps - (16 * i) // n_cbps) % s for i in range(n_cbps)]
     out = np.zeros_like(bits)
     n_sym = len(bits) // n_cbps
     for i in range(n_sym):
         for k in range(n_cbps):
+            j = second[first[k]]
             if reverse:
-                out[i * n_cbps + second[first[k]]] = bits[i * n_cbps + k]
+                out[i * n_cbps + j] = bits[i * n_cbps + k]
             else:
-                out[i * n_cbps + k] = bits[i * n_cbps + second[first[k]]]
+                out[i * n_cbps + k] = bits[i * n_cbps + j]
     return out
 
 
@@ -481,7 +505,8 @@ def frame_equalizer(symbols, bw=20e6, freq=5.18e9, eps0=0.0, algo="LS",
     er = 0.0
     snr = np.nan
     for n, S in enumerate(symbols):
-        cur = np.array(S[:64], dtype=complex)
+        # símbolo no domínio da frequência, com o DC no índice 32 (como o módulo)
+        cur = np.fft.fftshift(np.fft.fft(np.asarray(S[:64], dtype=complex)))
         if correct_sampling and n >= 2:
             i = np.arange(64)
             cur *= np.exp(1j * 2 * np.pi * n * 80 * (eps0 + er) * (i - 32) / 64.0)
@@ -515,7 +540,10 @@ def frame_equalizer(symbols, bw=20e6, freq=5.18e9, eps0=0.0, algo="LS",
         if n == 0:
             d_H = cur.copy()
         elif n == 1:
-            d_H = (d_H + cur) / (LONG_F * 2)
+            # LONG_F tem zeros nas guardas e no DC -> não dividir por zero
+            den = np.where(np.abs(LONG_F) > 0, LONG_F * 2, 1.0)
+            d_H = (d_H + cur) / den
+            d_H[np.abs(LONG_F) == 0] = 1.0
         elif n >= 2:
             eq = cur[DATA_IDX] / d_H[DATA_IDX]
             out.append(eq)
@@ -526,7 +554,9 @@ def frame_equalizer(symbols, bw=20e6, freq=5.18e9, eps0=0.0, algo="LS",
 
 def decode_signal(rx_bits48):
     """frame_equalizer_impl.cc::decode_signal_field + parse_signal."""
-    deint = np.asarray(rx_bits48)[INTERLEAVER_PATTERN]
+    # desentrelaçar = inverter o padrão (interleave faz out[k] = in[first[k]])
+    deint = np.empty(48, dtype=int)
+    deint[INTERLEAVER_PATTERN] = np.asarray(rx_bits48)[:48]
     decoded = viterbi_decode(deint)[:24]
     rate = 0
     for i in range(4):
