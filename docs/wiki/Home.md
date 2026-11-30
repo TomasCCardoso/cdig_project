@@ -6,9 +6,9 @@ Wiki do projeto de Digital Communications (SDR).
 - [Semana 1: parâmetros 802.11a, tags e autocorrelação](Week-01.md)
 - [Semana 2: OFDM Sync Short e thresholds](Week-02.md)
 - [Semana 3: OFDM Sync Long e offset de frequência](Week-03.md)
-- Semana 4: alinhamento de símbolo (por fazer)
-- Semana 5: correção de fase (por fazer)
-- Semana 6: equalização e Signal Field (por fazer)
+- [Semana 4: alinhamento de símbolos](Week-04.md)
+- [Semana 5: correção de fase](Week-05.md)
+- [Semana 6: equalização e Signal Field](Week-06.md)
 - Semana 7: payload (por fazer)
 - Semana 8: descodificação e interoperabilidade (por fazer)
 - Extras e novo bloco (por fazer)
@@ -17,4 +17,5 @@ Wiki do projeto de Digital Communications (SDR).
 Descrever aqui: versão do GNU Radio, SO, como executar os flowgraphs, origem dos ficheiros disponibilizados.
 
 ## Estado do receptor
-Resumo curto e atualizado do que já funciona.
+
+Até à Semana 6, a cadeia estudada cobre: deteção de trama (`Sync Short`), estimativa do desvio de frequência e alinhamento de amostra (`Sync Long`), alinhamento de símbolo, correção de fase pelos pilotos e equalização LS com descodificação do campo SIGNAL. As Semanas 3 a 6 foram validadas em simulação com o modelo NumPy de `scripts/wifi_sim.py` (não há capturas nem hardware neste ambiente); falta confirmar os resultados com uma captura real.
