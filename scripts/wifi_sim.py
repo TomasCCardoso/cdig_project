@@ -1,0 +1,598 @@
+#!/usr/bin/env python3
+"""
+Modelo de referência do PHY 802.11a (20 MHz) — TX + cadeia de receção do módulo
+gr-ieee802-11 (Bloessl et al., SRIF'13).
+
+Serve para as Semanas 3 a 6: como não é preciso hardware nem ficheiros de captura,
+gera-se a trama em NumPy e replica-se, bloco a bloco, o que o módulo faz:
+
+    sync_short   -> lib/sync_short.cc        (c[n], patamar, arg(a)/16, correção)
+    sync_long    -> lib/sync_long.cc         (filtro emparelhado LONG, eq. 6 e 7)
+    frame_equalizer -> lib/frame_equalizer_impl.cc
+                      + lib/equalizer/ls.cc (canal, pilotos, beta, er, epsilon)
+    decode_signal_field -> frame_equalizer_impl.cc::parse_signal()
+                      + utils.cc (convolutional code, interleaving, rate field)
+
+Convenções (iguais às do GNU Radio):
+  * FFT de 64 pontos com `shift=True` -> DC no índice 32; subportadoras -32..31
+    mapeadas em (k + 32) % 64.
+  * Pilotos nos índices 11, 25, 39, 53 (= -21, -7, +7, +21) com os sinais
+    usados pelo módulo (o de +21 é invertido), e a sequência de polaridade
+    base::POLARITY com 127 entradas.
+  * O preâmbulo longo é a tabela LONG de sync_long.cc (64 amostras): é a mesma
+    referência usada pelo equalizador (equalizer::base::LONG).
+"""
+
+import numpy as np
+
+FS = 20e6          # taxa de amostragem (Hz)
+N_FFT = 64         # FFT/IFFT
+N_CP = 16          # prefixo cíclico (amostras)
+N_SYM = 80         # símbolo OFDM completo (64 + 16)
+LAG = 16           # periodicidade do preâmbulo curto
+
+DC = 32
+PILOT_IDX = [11, 25, 39, 53]
+# sinais dos pilotos tal como o módulo os usa: beta = arg(s11*p + s25*p + s39*p + s53*-p)
+PILOT_SIGN = np.array([1, 1, 1, -1], dtype=complex)
+GUARD_IDX = list(range(0, 6)) + list(range(59, 64))
+DATA_IDX = [i for i in range(6, 59) if i not in (11, 25, 32, 39, 53)]
+assert len(DATA_IDX) == 48
+
+# --------------------------------------------------------------------------- #
+# Sequências do preâmbulo
+# --------------------------------------------------------------------------- #
+LONG = np.array([
+    -0.0455 - 1.0679j, 0.3528 - 0.9865j, 0.8594 + 0.7348j, 0.1874 + 0.2475j,
+    0.5309 - 0.7784j, -1.0218 - 0.4897j, -0.3401 - 0.9423j, 0.8657 - 0.2298j,
+    0.4734 + 0.0362j, 0.0088 - 1.0207j, -1.2142 - 0.4205j, 0.2172 - 0.5195j,
+    0.5207 - 0.1326j, -0.1995 + 1.4259j, 1.0583 - 0.0363j, 0.5547 - 0.5547j,
+    0.3277 + 0.8728j, -0.5077 + 0.3488j, -1.1650 + 0.5789j, 0.7297 + 0.8197j,
+    0.6173 + 0.1253j, -0.5353 + 0.7214j, -0.5011 - 0.1935j, -0.3110 - 1.3392j,
+    -1.0818 - 0.1470j, -1.1300 - 0.1820j, 0.6663 - 0.6571j, -0.0249 + 0.4773j,
+    -0.8155 + 1.0218j, 0.8140 + 0.9396j, 0.1090 + 0.8662j, -1.3868 - 0.0000j,
+    0.1090 - 0.8662j, 0.8140 - 0.9396j, -0.8155 - 1.0218j, -0.0249 - 0.4773j,
+    0.6663 + 0.6571j, -1.1300 + 0.1820j, -1.0818 + 0.1470j, -0.3110 + 1.3392j,
+    -0.5011 + 0.1935j, -0.5353 - 0.7214j, 0.6173 - 0.1253j, 0.7297 - 0.8197j,
+    -1.1650 - 0.5789j, -0.5077 - 0.3488j, 0.3277 - 0.8728j, 0.5547 + 0.5547j,
+    1.0583 + 0.0363j, -0.1995 - 1.4259j, 0.5207 + 0.1326j, 0.2172 + 0.5195j,
+    -1.2142 + 0.4205j, 0.0088 + 1.0207j, 0.4734 - 0.0362j, 0.8657 + 0.2298j,
+    -0.3401 + 0.9423j, -1.0218 + 0.4897j, 0.5309 + 0.7784j, 0.1874 - 0.2475j,
+    0.8594 - 0.7348j, 0.3528 + 0.9865j, -0.0455 + 1.0679j, 1.3868 - 0.0000j,
+])
+
+# equalizer::base::LONG — referência *frequencial* do LTS (índice 32 = DC).
+# É esta tabela que frame_equalizer/ls usam para estimar o canal (H = (Y1+Y2)/(2*LONG_F)).
+# Nota: LONG (acima) é a tabela *temporal* de sync_long.cc, usada no filtro emparelhado.
+LONG_F = np.array([
+    0, 0, 0, 0, 0, 0, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1, 1, 1, 1, 1, 1, -1, -1, 1,
+    1, -1, 1, -1, 1, 1, 1, 1, 0, 1, -1, -1, 1, 1, -1, 1, -1, 1, -1, -1, -1, -1, -1,
+    1, 1, -1, -1, 1, -1, 1, -1, 1, 1, 1, 1, 0, 0, 0, 0, 0], dtype=complex)
+assert len(LONG_F) == 64
+
+# equalizer::base::POLARITY (127 valores, sequência p_n dos pilotos)
+POLARITY = np.array([
+    1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, 1, 1, -1, 1, -1, -1, 1, 1, -1, 1,
+    1, -1, 1, 1, 1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1, -1, -1, 1, 1, 1, -1, 1,
+    -1, -1, -1, 1, -1, 1, -1, -1, 1, -1, -1, 1, 1, 1, 1, 1, -1, -1, 1, 1, -1, -1,
+    1, -1, 1, -1, 1, 1, -1, -1, -1, 1, 1, -1, -1, -1, -1, 1, -1, -1, 1, -1, 1, 1,
+    1, 1, -1, 1, -1, 1, -1, 1, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1, 1, 1,
+    1, -1, -1, 1, -1, -1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1,
+], dtype=complex)
+assert len(POLARITY) == 127
+
+# frame_equalizer_impl.cc::interleaver_pattern (desinterleaving do SIGNAL, N=48)
+INTERLEAVER_PATTERN = np.array(
+    [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45,
+     1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46,
+     2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47])
+
+
+def stf():
+    """Preâmbulo curto: 16 amostras repetidas 10x (160 amostras, 8 us)."""
+    S = np.zeros(N_FFT, dtype=complex)
+    values = {-24: 1, -20: -1, -16: 1, -12: -1, -8: -1, -4: 1,
+              4: 1, 8: -1, 12: 1, 16: -1, 20: -1, 24: 1}
+    for k, v in values.items():
+        S[(k + 32) % 64] = v * (1 + 1j) * np.sqrt(13.0 / 6.0)
+    t = np.fft.ifft(S)[:16]
+    return np.tile(t, 10)
+
+
+def lts():
+    """Preâmbulo longo: GI de 32 + 2 copias de 64 amostras (160 amostras, 8 us)."""
+    return np.concatenate([LONG[-32:], LONG, LONG])
+
+
+def ofdm_symbol(X):
+    x = np.fft.ifft(X)
+    return np.concatenate([x[-N_CP:], x])
+
+
+# --------------------------------------------------------------------------- #
+# Parâmetros de transmissão (utils.cc, ofdm_param)
+# --------------------------------------------------------------------------- #
+ENCODINGS = {
+    #          campo de taxa  n_bpsc n_cbps n_dbps  débito
+    "BPSK_1_2": (0x0D, 1, 48, 24),
+    "BPSK_3_4": (0x0F, 1, 48, 36),
+    "QPSK_1_2": (0x05, 2, 96, 48),
+    "QPSK_3_4": (0x07, 2, 96, 72),
+    "QAM16_1_2": (0x09, 4, 192, 96),
+    "QAM16_3_4": (0x0B, 4, 192, 144),
+    "QAM64_2_3": (0x01, 6, 288, 192),
+    "QAM64_3_4": (0x03, 6, 288, 216),
+}
+RATE_TO_ENCODING = {v[0]: k for k, v in ENCODINGS.items()}
+
+
+# --------------------------------------------------------------------------- #
+# Codificação convolucional (K=7, g0=133, g1=171) e decodificação de Viterbi
+# --------------------------------------------------------------------------- #
+G0, G1 = 0o133, 0o171
+
+
+def _parity(x):
+    return bin(x).count("1") & 1
+
+
+_TRELLIS = []
+for state in range(64):
+    for bit in (0, 1):
+        reg = (bit << 6) | state
+        _TRELLIS.append((state, bit, _parity(reg & G0), _parity(reg & G1), reg >> 1))
+
+
+def conv_encode(bits):
+    bits = np.asarray(bits, dtype=int)
+    out = np.empty(2 * len(bits), dtype=int)
+    state = 0
+    for i, b in enumerate(bits):
+        reg = (b << 6) | state
+        out[2 * i] = _parity(reg & G0)
+        out[2 * i + 1] = _parity(reg & G1)
+        state = reg >> 1
+    return out
+
+
+def viterbi_decode(bits):
+    """Decodificação dura (hard decision) do código convolucional K=7."""
+    bits = np.asarray(bits, dtype=int)
+    n = len(bits) // 2
+    INF = 10 ** 9
+    metric = np.full(64, INF)
+    metric[0] = 0
+    history = np.zeros((n, 64), dtype=np.int8)
+    for t in range(n):
+        r0, r1 = bits[2 * t], bits[2 * t + 1]
+        new = np.full(64, INF)
+        for (state, bit, o0, o1, nxt) in _TRELLIS:
+            m = metric[state] + (o0 ^ r0) + (o1 ^ r1)
+            if m < new[nxt]:
+                new[nxt] = m
+                history[t, nxt] = bit
+        metric = new
+    state = 0                      # bits de cauda forçam o estado final a 0
+    out = np.zeros(n, dtype=int)
+    for t in range(n - 1, -1, -1):
+        out[t] = history[t, state]
+        state = ((history[t, state] << 6) | state) >> 1
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Entrelaçamento / desentrelaçamento (utils.cc::interleave)
+# --------------------------------------------------------------------------- #
+def interleave(bits, n_bpsc, n_cbps, reverse=False):
+    bits = np.asarray(bits, dtype=int)
+    s = max(n_bpsc // 2, 1)
+    first = [s * (j // s) + ((j + int(np.floor(16.0 * j / n_cbps))) % s) for j in range(n_cbps)]
+    second = [16 * i - (n_cbps - 1) * int(np.floor(16.0 * i / n_cbps)) for i in range(n_cbps)]
+    out = np.zeros_like(bits)
+    n_sym = len(bits) // n_cbps
+    for i in range(n_sym):
+        for k in range(n_cbps):
+            if reverse:
+                out[i * n_cbps + second[first[k]]] = bits[i * n_cbps + k]
+            else:
+                out[i * n_cbps + k] = bits[i * n_cbps + second[first[k]]]
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Scrambler (utils.cc::scramble)
+# --------------------------------------------------------------------------- #
+def scramble(bits, seed):
+    state = seed
+    out = np.zeros(len(bits), dtype=int)
+    for i, b in enumerate(bits):
+        feedback = ((state >> 6) & 1) ^ ((state >> 3) & 1)
+        out[i] = feedback ^ b
+        state = ((state << 1) & 0x7E) | feedback
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Mapeamento em constelação (802.11a, Gray)
+# --------------------------------------------------------------------------- #
+def map_bits(bits, n_bpsc):
+    bits = np.asarray(bits, dtype=int)
+    if n_bpsc == 1:
+        return 1.0 - 2.0 * bits
+    if n_bpsc == 2:
+        b = bits.reshape(-1, 2)
+        return ((1 - 2 * b[:, 0]) + 1j * (1 - 2 * b[:, 1])) / np.sqrt(2)
+    if n_bpsc == 4:
+        b = bits.reshape(-1, 4)
+        lvl = np.array([3, 1, -1, -3], dtype=float)
+        i = lvl[(b[:, 0] << 1) | b[:, 1]]
+        q = lvl[(b[:, 2] << 1) | b[:, 3]]
+        return (i + 1j * q) / np.sqrt(10)
+    if n_bpsc == 6:
+        b = bits.reshape(-1, 6)
+        lvl = np.array([7, 5, 3, 1, -1, -3, -5, -7], dtype=float)
+        idx_i = (b[:, 0] << 2) | (b[:, 1] << 1) | b[:, 2]
+        idx_q = (b[:, 3] << 2) | (b[:, 4] << 1) | b[:, 5]
+        return (lvl[idx_i] + 1j * lvl[idx_q]) / np.sqrt(42)
+    raise ValueError(n_bpsc)
+
+
+def demap(symbols, n_bpsc):
+    """Decisão dura nos 48 símbolos de um símbolo OFDM."""
+    sym = np.asarray(symbols)
+    if n_bpsc == 1:
+        return (sym.real < 0).astype(int)
+    if n_bpsc == 2:
+        return np.column_stack([sym.real < 0, sym.imag < 0]).ravel().astype(int)
+    if n_bpsc == 4:
+        lvl = np.array([3, 1, -1, -3], dtype=float) * np.sqrt(10)
+        i = np.argmin(np.abs(sym.real[:, None] * np.sqrt(10) - lvl[None, :]), axis=1)
+        q = np.argmin(np.abs(sym.imag[:, None] * np.sqrt(10) - lvl[None, :]), axis=1)
+        bits = np.zeros((len(sym), 4), dtype=int)
+        bits[:, 0], bits[:, 1] = i >> 1, i & 1
+        bits[:, 2], bits[:, 3] = q >> 1, q & 1
+        return bits.ravel()
+    if n_bpsc == 6:
+        lvl = np.array([7, 5, 3, 1, -1, -3, -5, -7], dtype=float) * np.sqrt(42)
+        i = np.argmin(np.abs(sym.real[:, None] * np.sqrt(42) - lvl[None, :]), axis=1)
+        q = np.argmin(np.abs(sym.imag[:, None] * np.sqrt(42) - lvl[None, :]), axis=1)
+        bits = np.zeros((len(sym), 6), dtype=int)
+        bits[:, 0], bits[:, 1], bits[:, 2] = i >> 2, (i >> 1) & 1, i & 1
+        bits[:, 3], bits[:, 4], bits[:, 5] = q >> 2, (q >> 1) & 1, q & 1
+        return bits.ravel()
+    raise ValueError(n_bpsc)
+
+
+# --------------------------------------------------------------------------- #
+# TX
+# --------------------------------------------------------------------------- #
+def signal_field_bits(rate_field, length, encoding_name):
+    """24 bits do SIGNAL: 4 de taxa, 1 reservado, 12 de comprimento, paridade, 6 de cauda."""
+    bits = np.zeros(24, dtype=int)
+    for i in range(4):
+        bits[3 - i] = (rate_field >> i) & 1          # MSB primeiro
+    bits[4] = 0
+    for i in range(12):
+        bits[5 + i] = (length >> i) & 1
+    bits[17] = bits[:17].sum() % 2
+    bits[18:] = 0
+    return bits
+
+
+def encode_signal_field(rate_field, length, encoding_name):
+    """Codifica o SIGNAL como o módulo: BPSK 1/2 + entrelaçamento. Devolve 48 símbolos."""
+    bits = signal_field_bits(rate_field, length, encoding_name)
+    coded = conv_encode(bits)[:48]                   # 24 bits -> 48 coded
+    inter = interleave(coded, 1, 48)
+    return map_bits(inter, 1)
+
+
+def encode_psdu(psdu, encoding_name="BPSK_1_2", seed=0x5D):
+    """SERVICE + PSDU + cauda + padding -> bits -> scramble -> conv -> entrelaça -> símbolos."""
+    rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
+    n_sym = int(np.ceil((16 + 8 * len(psdu) + 6) / n_dbps))
+    n_data_bits = n_sym * n_dbps
+
+    bits = np.zeros(n_data_bits, dtype=int)
+    for i, byte in enumerate(psdu):
+        for k in range(8):
+            bits[16 + 8 * i + k] = (byte >> k) & 1       # LSB primeiro
+    scrambled = scramble(bits, seed)
+    scrambled[n_data_bits - 6:] = 0                      # reset_tail_bits
+
+    coded = conv_encode(scrambled)[:n_data_bits * 2]
+    inter = interleave(coded, n_bpsc, n_cbps)
+    symbols = map_bits(inter, n_bpsc).reshape(n_sym, 48)
+    return symbols, scrambled
+
+
+def ofdm_put(symbols_48, n_bpsc, start_index=0):
+    """48 símbolos de dados -> 64 bins, com pilotos e polaridade do símbolo."""
+    X = np.zeros(N_FFT, dtype=complex)
+    X[DATA_IDX] = symbols_48
+    p = POLARITY[(start_index) % 127]
+    X[PILOT_IDX] = p * PILOT_SIGN
+    return X
+
+
+def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=None):
+    """Trama 802.11a completa: STF + LTS + SIGNAL + dados. Devolve samples e metadados."""
+    rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
+    if rate_field is not None:
+        rf = rate_field
+    psdu = ((np.arange(psdu_len) * 37 + 11) % 256).astype(np.uint8)
+    data_syms, scrambled = encode_psdu(psdu, encoding_name, seed)
+
+    sig = encode_signal_field(rf, psdu_len + 10, encoding_name)   # comprimento do PSDU em bytes
+    syms = [ofdm_symbol(ofdm_put(sig, 1, 0))]
+    for i, s in enumerate(data_syms):
+        syms.append(ofdm_symbol(ofdm_put(s, n_bpsc, i + 1)))
+
+    wf = np.concatenate([stf(), lts()] + syms)
+    # potência média ~1
+    wf = wf / np.sqrt(np.mean(np.abs(wf) ** 2))
+    return {
+        "samples": wf,
+        "psdu": psdu,
+        "scrambled_bits": scrambled,
+        "n_data_syms": len(data_syms),
+        "encoding": encoding_name,
+        "rate_field": rf,
+        "length": psdu_len + 10,
+        "stf_start": 0,
+        "lts_start": 160,
+        "signal_start": 320,
+        "data_start": 400,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Canal
+# --------------------------------------------------------------------------- #
+def apply_cfo(x, df_hz):
+    n = np.arange(len(x))
+    return x * np.exp(2j * np.pi * df_hz * n / FS)
+
+
+def apply_clock_offset(x, ppm):
+    """Erro de relógio de amostragem (re-amostragem linear)."""
+    if ppm == 0:
+        return x
+    pos = np.arange(0, len(x) - 1, 1 + ppm * 1e-6)
+    return np.interp(pos, np.arange(len(x)), x.real) + 1j * np.interp(pos, np.arange(len(x)), x.imag)
+
+
+def apply_channel(x, taps):
+    """Convolução com um canal de banda base (complexo)."""
+    return np.convolve(x, taps)
+
+
+def add_noise(x, snr_db):
+    p = np.mean(np.abs(x) ** 2)
+    n0 = p / 10 ** (snr_db / 10.0)
+    return x + np.sqrt(n0 / 2) * (np.random.randn(len(x)) + 1j * np.random.randn(len(x)))
+
+
+# --------------------------------------------------------------------------- #
+# RX — Semana 1/2: c[n] e Sync Short
+# --------------------------------------------------------------------------- #
+def moving_sum(x, n):
+    cs = np.cumsum(x, dtype=np.complex128)
+    out = cs.copy()
+    out[n:] = cs[n:] - cs[:-n]
+    return out
+
+
+def autocorr_coeff(s, n_win, lag=LAG):
+    s = s.astype(np.complex128)
+    prod = np.zeros_like(s)
+    prod[lag:] = s[lag:] * np.conj(s[:-lag])
+    a = moving_sum(prod, n_win)
+    p = moving_sum(np.abs(s) ** 2, n_win).real
+    return a, p, np.abs(a) / np.maximum(p, 1e-20)
+
+
+def sync_short(s, threshold=0.8, min_plateau=2, n_win=48, max_frames=1):
+    """Replica do estado SEARCH de sync_short.cc. Devolve [(índice, df rad/amostra)]."""
+    a, p, c = autocorr_coeff(s, n_win)
+    frames = []
+    plateau = 0
+    for i in range(len(c)):
+        if c[i] > threshold:
+            if plateau < min_plateau:
+                plateau += 1
+            else:
+                frames.append((i, np.angle(a[i]) / 16.0))
+                plateau = 0
+                if len(frames) >= max_frames:
+                    break
+        else:
+            plateau = 0
+    return frames, (a, p, c)
+
+
+# --------------------------------------------------------------------------- #
+# RX — Semanas 3/4: Sync Long
+# --------------------------------------------------------------------------- #
+def sync_long(x, sync_length=240, delay=240, n_peaks=4):
+    """
+    Replica de sync_long.cc:
+      SYNC: FIR com taps LONG no ramo não atrasado, guarda as correlações de
+            `sync_length` amostras; no fim procura o par de picos separados 64.
+      COPY: y[m] = x_delayed[m] * exp(j * m * df), com m relativo ao início da trama.
+    Devolve dict com frame_start, df e a janela de correlação.
+    """
+    corr = np.convolve(x[:sync_length + 64], LONG)[:sync_length]
+    idx = np.arange(sync_length)
+    # os 4 maiores |corr|, por ordem decrescente
+    top = sorted(zip(np.abs(corr), idx), reverse=True)[:n_peaks]
+    frame_start = sync_length
+    df = 0.0
+    peaks = []
+    for a in range(min(3, len(top))):
+        for b in range(a + 1, min(4, len(top))):
+            d = abs(int(top[a][1]) - int(top[b][1]))
+            if d in (63, 64, 65):
+                peaks = (int(top[a][1]), int(top[b][1]))
+                frame_start = min(peaks)
+                ref = corr[peaks[0]]
+                second = corr[peaks[1]]
+                df = np.angle(ref * np.conj(second)) / d
+                if d == 64:
+                    return dict(frame_start=frame_start, df=df, corr=corr,
+                                peaks=peaks, top=[int(t[1]) for t in top])
+    return dict(frame_start=frame_start, df=df, corr=corr, peaks=peaks,
+                top=[int(t[1]) for t in top])
+
+
+def sync_long_copy(x, frame_start, df):
+    """Ramo COPY: devolve as amostras alinhadas com a trama e corrigidas."""
+    m = np.arange(len(x) - frame_start)
+    return x[frame_start:] * np.exp(1j * m * df)
+
+
+def strip_cp(y, n_lts=128):
+    """Mantém o LTS (2 x 64 amostras) e remove o CP de cada símbolo (condição do COPY)."""
+    out = [y[0:64], y[64:n_lts]]
+    rel = n_lts
+    while rel + N_SYM <= len(y):
+        out.append(y[rel + 16: rel + 80])
+        rel += N_SYM
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# RX — Semanas 5/6: frame_equalizer
+# --------------------------------------------------------------------------- #
+def frame_equalizer(symbols, bw=20e6, freq=5.18e9, eps0=0.0, algo="LS",
+                    track_phase=True, correct_sampling=True):
+    """
+    Replica de frame_equalizer_impl.cc + equalizer::ls:
+      * símbolo 0 e 1 = LTS -> H = (Y1 + Y2) / (2 * LONG)
+      * símbolos >= 2 -> correção de offset de amostragem (eps0 + er), beta dos
+        pilotos, compensação da fase comum, atualização de er, equalização
+        (Y/H) e decisão dura nos 48 subportadores de dados.
+    Devolve os 48 símbolos equalizados por símbolo e as métricas por símbolo.
+    """
+    out = []
+    metrics = []
+    d_H = None
+    prev_pilots = np.zeros(4, dtype=complex)
+    er = 0.0
+    snr = np.nan
+    for n, S in enumerate(symbols):
+        cur = np.array(S[:64], dtype=complex)
+        if correct_sampling and n >= 2:
+            i = np.arange(64)
+            cur *= np.exp(1j * 2 * np.pi * n * 80 * (eps0 + er) * (i - 32) / 64.0)
+
+        p = POLARITY[(n - 2) % 127] if n >= 2 else 1.0
+
+        # fase comum estimada nos pilotos
+        if n < 2:
+            beta = 0.0 if not track_phase else np.angle(
+                cur[11] - cur[25] + cur[39] + cur[53])
+        else:
+            beta = np.angle(cur[11] * p + cur[39] * p + cur[25] * p + cur[53] * -p)
+
+        # erro de offset de frequência residual (pilotos vs. símbolo anterior)
+        er_raw = np.angle((np.conj(prev_pilots[0]) * cur[11] * p) +
+                          (np.conj(prev_pilots[1]) * cur[25] * p) +
+                          (np.conj(prev_pilots[2]) * cur[39] * p) +
+                          (np.conj(prev_pilots[3]) * cur[53] * -p))
+        er_raw *= bw / (2 * np.pi * freq * 80)
+
+        if n < 2:
+            prev_pilots = np.array([cur[11], -cur[25], cur[39], cur[53]])
+        else:
+            prev_pilots = np.array([cur[11] * p, cur[25] * p, cur[39] * p, cur[53] * -p])
+
+        if track_phase:
+            cur *= np.exp(-1j * beta)
+        if n >= 2:
+            er = (1 - 0.1) * er + 0.1 * er_raw
+
+        if n == 0:
+            d_H = cur.copy()
+        elif n == 1:
+            d_H = (d_H + cur) / (LONG_F * 2)
+        elif n >= 2:
+            eq = cur[DATA_IDX] / d_H[DATA_IDX]
+            out.append(eq)
+            metrics.append(dict(n=n, beta=beta, er=er, pilots=cur[PILOT_IDX].copy()))
+
+    return out, metrics, d_H
+
+
+def decode_signal(rx_bits48):
+    """frame_equalizer_impl.cc::decode_signal_field + parse_signal."""
+    deint = np.asarray(rx_bits48)[INTERLEAVER_PATTERN]
+    decoded = viterbi_decode(deint)[:24]
+    rate = 0
+    for i in range(4):
+        if decoded[i]:
+            rate |= 1 << i
+    length = 0
+    for i in range(12):
+        if decoded[5 + i]:
+            length |= 1 << i
+    parity_ok = (decoded[:17].sum() % 2) == decoded[17]
+    return dict(bits=decoded, rate_field=rate, length=length, parity_ok=parity_ok,
+                encoding=RATE_TO_ENCODING.get(rate), tail_ok=bool(decoded[18:].sum() == 0))
+
+
+# --------------------------------------------------------------------------- #
+# Cadeia completa (para os scripts das semanas 3 a 6)
+# --------------------------------------------------------------------------- #
+def receive(s, threshold=0.8, min_plateau=2, n_win=48, sync_length=240, delay=240,
+            bw=20e6, freq=5.18e9):
+    frames, (a, p, c) = sync_short(s, threshold, min_plateau, n_win)
+    if not frames:
+        return dict(ok=False, reason="sync_short não detetou trama", c=c)
+    t0, df_short = frames[0]
+    x = s[t0:] * np.exp(-1j * df_short * np.arange(len(s) - t0))
+    sl = sync_long(x, sync_length=sync_length, delay=delay)
+    y = sync_long_copy(x, sl["frame_start"], sl["df"])
+    syms = strip_cp(y)
+    eq, metrics, H = frame_equalizer(syms, bw=bw, freq=freq,
+                                     eps0=(df_short - sl["df"]) * bw / (2 * np.pi * freq))
+    sig_bits = demap(eq[0], 1) if eq else None
+    sig = decode_signal(sig_bits) if sig_bits is not None else None
+    return dict(ok=True, t0=t0, df_short=df_short, frame_start=sl["frame_start"],
+                df_long=sl["df"], corr=sl["corr"], peaks=sl["peaks"], c=c,
+                symbols=eq, metrics=metrics, H=H, signal=sig, y=y)
+
+
+def evm(reference, measured):
+    return float(np.sqrt(np.mean(np.abs(measured - reference) ** 2) /
+                         np.mean(np.abs(reference) ** 2)))
+
+
+if __name__ == "__main__":
+    np.random.seed(1)
+    fr = make_frame(100)
+    print(f"trama: {len(fr['samples'])} amostras "
+          f"({len(fr['samples']) / FS * 1e6:.1f} us), {fr['n_data_syms']} símbolos de dados")
+
+    # 1) o STF gerado é periódico de 16 amostras?
+    s = fr["samples"]
+    a, p, c = autocorr_coeff(s, 48)
+    print(f"c[n] na STF (amostras 20..150): min={c[20:150].min():.3f} "
+          f"max={c[20:150].max():.3f}")
+    print(f"c[n] antes da trama (amostras 0..0): {c[0]:.3f}")
+
+    # 2) cadeia completa sem ruído
+    rx = receive(s)
+    print("sync_short t0 =", rx["t0"], " frame_start =", rx["frame_start"],
+          f" df_short = {rx['df_short']:.2e} rad/am  df_long = {rx['df_long']:.2e}")
+    print("SIGNAL:", rx["signal"])
+    print("lts_start esperado =", fr["lts_start"], " data_start =", fr["data_start"])
+
+    # 3) dados: bits recuperados == bits scrambler?
+    bits = []
+    for k, e in enumerate(rx["symbols"][1:], start=1):
+        bits.append(demap(e, 1))
+    coded = interleave(np.concatenate(bits), 1, 48, reverse=True)
+    dec = viterbi_decode(coded[:len(fr["scrambled_bits"]) * 2])
+    print("payload (bits scrambled) iguais:",
+          bool(np.array_equal(dec, fr["scrambled_bits"])))
