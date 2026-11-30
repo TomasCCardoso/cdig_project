@@ -1,0 +1,9 @@
+encoding,rate_field_tx,rate_field_rx,n_dbps,length_descodificado,ok
+BPSK_1_2,13,11,24,100,True
+BPSK_3_4,15,15,36,100,True
+QPSK_1_2,5,10,48,100,True
+QPSK_3_4,7,14,72,100,True
+QAM16_1_2,9,9,96,100,True
+QAM16_3_4,11,13,144,100,True
+QAM64_2_3,1,8,192,100,True
+QAM64_3_4,3,12,216,100,True
