@@ -39,7 +39,20 @@ Mapeamento entre as equações do paper e os blocos do GNU Radio (`flowgraphs/pr
 
 O atraso de 16 amostras corresponde ao período do padrão do preâmbulo curto. `window_size` = 48 (valor sugerido no paper).
 
-**Tags (secção 2.1)** — **TODO:** confirmar no código-fonte do módulo (`sync_short` e `sync_long`) que tags são adicionadas, com que nome e valor, e em que amostra.
+**Tags (secção 2.1).** As tags são a forma de o módulo transportar metadados de amostra para amostra. Confirmado no código de `master`:
+
+| Tag | Bloco que a cria | Linha | Valor |
+|---|---|---|---|
+| `wifi_start` | `sync_short` (em `SEARCH` e em `COPY`) | `sync_short.cc:143-146` | `arg(a[n])/16` — CFO grosseiro em rad/amostra |
+| `wifi_start` | `sync_long` (em `COPY`, quando `rel == 0`) | `sync_long.cc:131-136` | `d_freq_offset_short − d_freq_offset` — resíduo, em rad/amostra |
+| `frame bytes`, `encoding`, `snr`, `beta`, `frequency offset`, `nominal frequency`, `csi` | `frame_equalizer`, só quando o SIGNAL descodifica | `frame_equalizer_impl.cc:220-244` | no símbolo do SIGNAL, em `nitems_written(0)+o` |
+| `packet_len`, `psdu_len`, `encoding` | `mapper` (lado TX) | `mapper_impl.cc:133-144` | no início da trama transmitida |
+
+Notas:
+
+- A tag `wifi_start` do `Sync Short` e a do `Sync Long` têm o mesmo nome mas valores diferentes: a primeira é uma estimativa absoluta do CFO, a segunda é o que falta corrigir depois de o `Sync Long` medir o desvio com o LTS. É essa segunda que o `frame_equalizer` usa como `epsilon0`.
+- `decode_mac` **lê** `frame bytes` e `encoding` da stream (`decode_mac.cc:78-84`) em vez de os criar: são as tags do `frame_equalizer` que lhe dizem quantos símbolos ler.
+- O valor da tag é um `pmt`; no `Tag Debug` aparece o tipo e o valor, e a coluna da amostra é o índice em que o bloco a inseriu — para o `frame_equalizer`, o primeiro símbolo de dados depois do SIGNAL.
 
 ## 4. Alterações ao flowgraph e metodologia
 
@@ -124,7 +137,7 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 - [x] Blocos de autocorrelação e potência identificados
 - [x] Gráfico equivalente à Fig. 2
 - [x] Efeito de `N_win` explorado
-- [ ] Tags da secção 2.1 (confirmar no código)
+- [x] Tags da secção 2.1 (confirmar no código)
 
 ## 8. Ficheiros
 

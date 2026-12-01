@@ -12,10 +12,13 @@ Wiki do projeto de Digital Communications (SDR).
 - Semana 7: payload (por fazer)
 - Semana 8: descodificação e interoperabilidade (por fazer)
 - Extras e novo bloco (por fazer)
+- [Relatório consolidado das semanas 1–6 e guia GNU Radio](../RELATORIO.md)
 
 ## Setup
 Descrever aqui: versão do GNU Radio, SO, como executar os flowgraphs, origem dos ficheiros disponibilizados.
 
 ## Estado do receptor
 
-Até à Semana 6, a cadeia estudada cobre: deteção de trama (`Sync Short`), estimativa do desvio de frequência e alinhamento de amostra (`Sync Long`), alinhamento de símbolo, correção de fase pelos pilotos e equalização LS com descodificação do campo SIGNAL. As Semanas 3 a 6 foram validadas em simulação com o modelo NumPy de `scripts/wifi_sim.py` (não há capturas nem hardware neste ambiente); falta confirmar os resultados com uma captura real.
+Até à Semana 6, a cadeia estudada cobre: deteção de trama (`Sync Short`), estimativa do desvio de frequência e alinhamento de amostra (`Sync Long`), alinhamento de símbolo, correção de fase pelos pilotos e equalização LS com descodificação do campo SIGNAL. As Semanas 2 a 6 foram validadas em simulação com o modelo NumPy de `scripts/wifi_sim.py` (não há capturas nem hardware neste ambiente); falta confirmar os resultados com uma captura real.
+
+O estado de conjunto, o que ficou medido e um guia para repetir tudo no GNU Radio estão em [docs/RELATORIO.md](../RELATORIO.md).
