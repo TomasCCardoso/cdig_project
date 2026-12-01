@@ -63,9 +63,9 @@ Com ruído (8 realizações por ponto, trama de 100 bytes, BPSK 1/2):
 | 14 | 8/8 | 0 | 7/8 | 0,006 |
 | 12 | 8/8 | 0 | 8/8 | 0,017 |
 | 10 | 8/8 | 0 | 7/8 | 0,061 |
-| 8 | 8/8 | 0 | 8/8 | 0,166 |
-| 6 | 8/8 | **+24** | 4/8 | 0,354 |
-| 4 | 1/8 | +64 | 0/8 | 0,493 |
+| 8 | 8/8 | 0 | 8/8 | 0,169 |
+| 6 | 8/8 | **+24** | 4/8 | 0,356 |
+| 4 | 1/8 | +64 | 0/8 | 0,496 |
 
 Até 8 dB o alinhamento é exato em todas as realizações. A 6 dB a deteção continua a acontecer, mas o par de picos escolhido já não é o verdadeiro: `frame_start` salta 24 ou 64 amostras e metade das tramas perde-se. A 4 dB o `Sync Short` quase não deteta e, quando deteta, o erro é de uma janela completa.
 
@@ -78,13 +78,13 @@ O erro de relógio (ppm) não desloca o início da trama, mas faz o desalinhamen
 | ppm | `frame_start` | SIGNAL | BER | Deriva de `beta` na trama |
 |---:|---:|:---:|---:|---:|
 | 0 | 191 | sim | 0,000 | 0,00° |
-| 10 | 191 | sim | 0,000 | 0,02° |
-| 20 | 191 | sim | 0,000 | 0,04° |
-| 40 | 191 | sim | 0,000 | 0,10° |
-| 80 | 191 | sim | 0,000 | 0,22° |
-| 160 | 191 | sim | 0,000 | 0,45° |
+| 10 | 191 | sim | 0,000 | 0,06° |
+| 20 | 191 | sim | 0,000 | 0,11° |
+| 40 | 191 | sim | 0,000 | 0,20° |
+| 80 | 191 | sim | 0,000 | 0,36° |
+| 160 | 191 | sim | 0,000 | 0,63° |
 
-O alinhamento não se altera (o `Sync Long` mede-o no LTS, no início da trama), mas a fase comum deriva ao longo dos 35 símbolos. É essa deriva que a Semana 5 corrige com os pilotos; aqui fica registado que um erro de relógio de 160 ppm só é visível como rotação de fase, não como desalinhamento.
+O alinhamento não se altera (o `Sync Long` mede-o no LTS, no início da trama), mas a fase comum deriva ao longo dos 35 símbolos. É essa deriva que a Semana 5 corrige com os pilotos; aqui fica registado que um erro de relógio de 160 ppm só é visível como rotação de fase (0,63° no fim da trama), não como desalinhamento.
 
 ## 7. Problemas e soluções
 

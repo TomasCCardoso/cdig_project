@@ -61,10 +61,10 @@ Parte-se dos símbolos já alinhados e aplica-se um CFO residual conhecido (o qu
 | CFO residual | SIGNAL com correção | SIGNAL sem correção | EVM médio com | EVM médio sem | `beta` no fim da trama |
 |---:|:---:|:---:|---:|---:|---:|
 | 0 kHz | sim | sim | 0,099 | 0,099 | 0,0° |
-| 3 kHz | sim | sim | 0,101 | 0,806 | 161,5° |
-| 8 kHz | sim | sim | 0,114 | 0,715 | 430,6° |
-| 15 kHz | sim | sim | 0,145 | 0,745 | 807,5° |
-| 30 kHz | sim | sim | 0,244 | 0,821 | 1615,0° |
+| 3 kHz | sim | sim | 0,101 | 0,806 | 161,6° |
+| 8 kHz | sim | sim | 0,114 | 0,715 | 430,9° |
+| 15 kHz | sim | sim | 0,145 | 0,745 | 808,0° |
+| 30 kHz | sim | sim | 0,243 | 0,821 | 1 616,1° |
 
 ![Fase comum e EVM por símbolo](../../results/w5_phase.png)
 

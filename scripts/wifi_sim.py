@@ -23,6 +23,8 @@ Convenções (iguais às do GNU Radio):
     referência usada pelo equalizador (equalizer::base::LONG).
 """
 
+import zlib
+
 import numpy as np
 
 FS = 20e6          # taxa de amostragem (Hz)
@@ -171,8 +173,16 @@ def conv_encode(bits):
     return out
 
 
-def viterbi_decode(bits):
-    """Decodificação dura (hard decision) do código convolucional K=7."""
+def viterbi_decode(bits, final_state=None):
+    """
+    Decodificação dura (hard decision) do código convolucional K=7.
+
+    `final_state=None` faz o traceback a partir do melhor estado final, como o
+    `viterbi_decoder` do módulo (`viterbi_decoder_generic.cc:303-310`: procura o
+    maior caminho entre os 64 estados). É o que é preciso quando há padding
+    depois dos bits de cauda, porque nesse caso o codificador *não* termina no
+    estado 0. O SIGNAL, que não tem padding, pode forçar `final_state=0`.
+    """
     bits = np.asarray(bits, dtype=int)
     n = len(bits) // 2
     INF = 10 ** 9
@@ -188,7 +198,7 @@ def viterbi_decode(bits):
                 new[nxt] = m
                 history[t, nxt] = state      # estado *anterior*, não o bit
         metric = new
-    state = 0                      # bits de cauda forçam o estado final a 0
+    state = int(np.argmin(metric)) if final_state is None else final_state
     out = np.zeros(n, dtype=int)
     for t in range(n - 1, -1, -1):
         out[t] = state >> 5        # nxt = (bit << 5) | (prev >> 1)
@@ -322,7 +332,11 @@ def encode_psdu(psdu, encoding_name="BPSK_1_2", seed=0x5D):
         for k in range(8):
             bits[16 + 8 * i + k] = (byte >> k) & 1       # LSB primeiro
     scrambled = scramble(bits, seed)
-    scrambled[n_data_bits - 6:] = 0                      # reset_tail_bits
+    # reset_tail_bits (utils.cc:151): os 6 bits de cauda ficam a zero *depois*
+    # do scrambling, na posição 16 + 8*len(psdu), não no fim (o padding vem
+    # depois da cauda).
+    tail = 16 + 8 * len(psdu)
+    scrambled[tail:tail + 6] = 0
 
     coded = conv_encode(scrambled)[:n_data_bits * 2]
     inter = interleave(coded, n_bpsc, n_cbps)
@@ -339,12 +353,25 @@ def ofdm_put(symbols_48, n_bpsc, start_index=0):
     return X
 
 
-def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=None):
-    """Trama 802.11a completa: STF + LTS + SIGNAL + dados. Devolve samples e metadados."""
+def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=None,
+               with_fcs=False):
+    """
+    Trama 802.11a completa: STF + LTS + SIGNAL + dados. Devolve samples e metadados.
+
+    `psdu_len` é o LENGTH do SIGNAL, ou seja o PSDU **incluindo** o FCS. Com
+    `with_fcs=True` os últimos 4 bytes são o CRC-32 do resto (como o `mac.cc`
+    e o `append_crc32` do módulo); com `False` (o que as semanas 3 a 6 usaram)
+    os bytes são todos payload.
+    """
     rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
     if rate_field is not None:
         rf = rate_field
-    psdu = ((np.arange(psdu_len) * 37 + 11) % 256).astype(np.uint8)
+    if with_fcs:
+        payload = ((np.arange(psdu_len - 4) * 37 + 11) % 256).astype(np.uint8)
+        psdu = np.frombuffer(append_fcs(payload.tobytes()), dtype=np.uint8)
+    else:
+        payload = ((np.arange(psdu_len) * 37 + 11) % 256).astype(np.uint8)
+        psdu = payload
     data_syms, scrambled = encode_psdu(psdu, encoding_name, seed)
 
     sig = encode_signal_field(rf, psdu_len, encoding_name)   # comprimento do PSDU em bytes
@@ -358,6 +385,8 @@ def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=Non
     return {
         "samples": wf,
         "psdu": psdu,
+        "payload": payload,
+        "fcs": psdu[-4:].copy() if with_fcs else None,
         "scrambled_bits": scrambled,
         "n_data_syms": len(data_syms),
         "encoding": encoding_name,
@@ -567,12 +596,94 @@ def decode_data(symbols48, encoding_name):
     return viterbi_decode(deint[: (len(deint) // 2) * 2])
 
 
+# --------------------------------------------------------------------------- #
+# Semana 7 — FCS (CRC-32), descrambling e PSDU completo
+# --------------------------------------------------------------------------- #
+# decode_mac.cc:142-145: boost::crc_32_type sobre o PSDU *com* o FCS incluído e
+# comparação com a constante 0x2144DF1C (558161692) — o resíduo do CRC-32/ISO-HDLC.
+FCS_RESIDUE = 0x2144DF1C
+
+
+def crc32(data):
+    """CRC-32/ISO-HDLC, igual ao boost::crc_32_type do módulo (e ao zlib)."""
+    return zlib.crc32(bytes(data)) & 0xFFFFFFFF
+
+
+def append_fcs(payload):
+    """PSDU = payload + FCS little-endian (append_crc32_impl.cc / mac.cc:169)."""
+    payload = bytes(payload)
+    return payload + crc32(payload).to_bytes(4, "little")
+
+
+def descramble(bits, seed=None):
+    """
+    Replica `decode_mac.cc::descramble`:
+
+      * os primeiros 7 bits descodificados são o estado do LFSR (o SERVICE foi
+        transmitido a zeros, portanto os 7 primeiros bits scramblerizados *são*
+        o feedback do scrambler) e ficam como estão — é o `out_bytes[0]` do
+        módulo;
+      * a partir do bit 7, `bit ^ (s6 ^ s3)` e deslocamento do LFSR, o que
+        devolve zeros nos 9 bits restantes do SERVICE.
+
+    Devolve os bits descramblerizados: 7 bits de estado, 9 bits de SERVICE a
+    zero e o PSDU.
+    """
+    bits = np.asarray(bits, dtype=int)
+    state = 0
+    if seed is None:
+        for i in range(7):
+            state |= int(bits[i]) << (6 - i)
+    else:
+        state = int(seed)
+        for _ in range(7):
+            f = ((state >> 6) & 1) ^ ((state >> 3) & 1)
+            state = ((state << 1) & 0x7E) | f
+    out = bits.copy()
+    for i in range(7, len(bits)):
+        f = ((state >> 6) & 1) ^ ((state >> 3) & 1)
+        out[i] = bits[i] ^ f
+        state = ((state << 1) & 0x7E) | f
+    return out
+
+
+def decode_psdu(symbols48, encoding_name, psdu_len):
+    """
+    Payload completo: demap -> desentrelaça -> Viterbi -> descramble -> bytes -> FCS.
+
+    `psdu_len` é o LENGTH do SIGNAL (bytes do PSDU, incluindo o FCS).
+    Devolve o PSDU, o payload sem FCS, o estado do scrambler e o resultado do CRC.
+    """
+    rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
+    bits = np.concatenate([demap(s, n_bpsc) for s in symbols48])
+    bits = bits[: n_cbps * len(symbols48)]
+    deint = interleave(bits, n_bpsc, n_cbps, reverse=True)
+    decoded = viterbi_decode(deint[: (len(deint) // 2) * 2])
+
+    lfsr_state = 0
+    for i in range(7):
+        lfsr_state |= int(decoded[i]) << (6 - i)
+
+    des = descramble(decoded)
+    n_bits = 8 * psdu_len
+    psdu_bits = des[16:16 + n_bits]
+    if len(psdu_bits) < n_bits:
+        return dict(psdu=None, payload=None, lfsr_state=lfsr_state, fcs_ok=False,
+                    fcs=None, service_ok=False, n_bits=len(psdu_bits))
+    psdu = np.packbits(psdu_bits.reshape(-1, 8)[:, ::-1], axis=1).ravel().astype(np.uint8)
+    fcs = int.from_bytes(bytes(psdu[-4:]), "little")
+    return dict(psdu=psdu, payload=psdu[:-4], lfsr_state=lfsr_state,
+                fcs=fcs, fcs_ok=(crc32(psdu) == FCS_RESIDUE),
+                service_ok=bool(np.all(des[7:16] == 0)),
+                n_bits=n_bits)
+
+
 def decode_signal(rx_bits48):
     """frame_equalizer_impl.cc::decode_signal_field + parse_signal."""
     # desentrelaçar = inverter o padrão (interleave faz out[k] = in[first[k]])
     deint = np.empty(48, dtype=int)
     deint[INTERLEAVER_PATTERN] = np.asarray(rx_bits48)[:48]
-    decoded = viterbi_decode(deint)[:24]
+    decoded = viterbi_decode(deint, final_state=0)[:24]   # sem padding no SIGNAL
     rate = 0
     for i in range(4):
         if decoded[i]:

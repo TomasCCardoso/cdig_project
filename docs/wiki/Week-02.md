@@ -51,11 +51,11 @@ STF da trama (160 amostras); as restantes são espúrias. Cada ponto é a média
 
 | SNR | 0,3 | 0,4 | 0,5 | 0,6 | 0,7 | 0,8 | 0,9 | 0,95 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 4 dB | 31,5 | 2,75 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
-| 6 dB | 30,75 | 2,75 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
-| 8 dB | 32,0 | 3,00 | 0,50 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
-| 12 dB | 31,25 | 3,50 | 1,00 | 0,25 | 0,00 | 0,00 | 0,00 | 0,00 |
-| 20 dB | 29,25 | 7,00 | 4,25 | 2,50 | 2,00 | 1,50 | 1,00 | 0,75 |
+| 4 dB | 32,25 | 2,75 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
+| 6 dB | 31,75 | 3,25 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
+| 8 dB | 32,75 | 5,00 | 0,25 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
+| 12 dB | 32,00 | 7,00 | 3,50 | 0,50 | 0,00 | 0,00 | 0,00 | 0,00 |
+| 20 dB | 29,25 | 7,75 | 6,00 | 5,25 | 2,50 | 2,50 | 1,00 | 0,75 |
 
 ![Deteções e falsos positivos em função do threshold](../../results/w2_thresholds.png)
 
@@ -69,8 +69,11 @@ O que estes números mostram:
   de 6.
 - **A zona robusta é 0,5–0,8.** Com 0,8 — o valor do `projeto.grc` — detetam-se
   6 de 6 tramas até 6 dB e 2,5 de 6 a 4 dB. A 12 dB ou mais, qualquer limiar
-  entre 0,4 e 0,9 dá 6 de 6. As espúrias com 0,8 são 0 até 12 dB e 1,5 por 6
+  entre 0,4 e 0,9 dá 6 de 6. As espúrias com 0,8 são 0 até 12 dB e 2,5 por 6
   tramas a 20 dB, onde os picos de `c[n]` no fim de cada trama passam o limiar.
+- **As espúrias crescem com a SNR para limiares baixos** (0,5–0,6 passam de 0 a
+  4–8 dB para 3,5–6 a 20 dB): com menos ruído, os picos de fim de trama deixam de
+  ser mascarados. É o preço de baixar o limiar para ganhar deteções a baixa SNR.
 - **`min_plateau` quase não muda nada.** A 8 dB e threshold 0,3, subir de 1 para
   3 reduz as espúrias de 37,5 para 26,5 sem perder deteções; nos restantes pontos
   as três curvas coincidem. A sua função é filtrar picos isolados, não resolver
@@ -149,7 +152,7 @@ A principal limitação deste critério é que outros sinais periódicos também
 
 Em simulação, o limiar revelou-se um compromisso assimétrico: 0,8 (o valor do
 flowgraph) deteta 6 tramas em 6 até 6 dB e mantém as deteções espúrias abaixo de
-uma por trama (1,5 em 6 tramas a 20 dB, vindas dos picos de `c[n]` no fim de cada
+uma por trama (2,5 em 6 tramas a 20 dB, vindas dos picos de `c[n]` no fim de cada
 trama), mas descer para 0,3 multiplica as tags por trama sem ganhar tramas, e
 subir para 0,9–0,95 perde tramas a baixa SNR. A demonstração de falha mostrou que um
 interferente periódico de 16 amostras produz `c[n] ≈ 1` e 13 tags em 6 000
