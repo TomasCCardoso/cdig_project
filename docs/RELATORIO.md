@@ -1,4 +1,4 @@
-# Relatório do trabalho — Semanas 1 a 6
+# Relatório do trabalho — Semanas 1 a 7
 
 Documento de síntese do que foi feito no recetor IEEE 802.11a em GNU Radio
 (`gr-ieee802-11`, Bloessl et al., SRIF'13): o que foi estudado, o que foi medido,
@@ -6,7 +6,7 @@ como se reproduz, o que ficou por confirmar — e um guia prático para repetir
 tudo no GNU Radio.
 
 As páginas detalhadas estão na wiki: [Home](wiki/Home.md) e
-[Semana 1](wiki/Week-01.md) a [Semana 6](wiki/Week-06.md). Este documento é a
+[Semana 1](wiki/Week-01.md) a [Semana 7](wiki/Week-07.md). Este documento é a
 vista de conjunto.
 
 ---
@@ -21,13 +21,13 @@ vista de conjunto.
 | 4 | Alinhamento de símbolos (sec. 2.4) | Fig. 3, eq. 6–8 mapeadas, precisão do `frame_start` com ruído e com ppm | [x] |
 | 5 | Correção de fase (sec. 2.5) | `beta`/`er` no código, linearidade com o CFO residual, EVM com e sem correção | [x] |
 | 6 | Equalização e SIGNAL (sec. 2.6–2.7) | Equalizador LS, as 8 taxas descodificadas, canal seletivo, SNR mínima do SIGNAL | [x] |
-| 7 | Payload completo (sec. 2.8) | — | [ ] |
+| 7 | Payload completo (sec. 2.8) | Descrambling, FCS (CRC-32) e PSDU byte a byte; BER e aceitação do CRC por SNR | [x] |
 | 8 | Over the air + Wireshark (sec. 3) | — | [ ] |
 
 Tudo o que está marcado foi medido **em simulação**, com um modelo NumPy que
 replica o módulo bloco a bloco. Não há USRP nem capturas neste ambiente, por isso
 **nada foi ainda confirmado contra o GNU Radio a correr**. Essa é a única dívida
-do trabalho até à Semana 6 e está listada na secção 7.
+do trabalho até à Semana 7 e está listada na secção 7.
 
 **Não foi necessário alterar o `gr-ieee802-11`.** As Semanas 1–6 usam o módulo
 como está; o que se acrescenta são `File Sink`s, `QT` sinks, `Tag Debug` e as
@@ -82,6 +82,7 @@ veria com o módulo.
 | `scripts/w04_symbol_alignment.py` | Semana 4: Fig. 3, precisão do alinhamento com SNR e com ppm |
 | `scripts/w05_phase_correction.py` | Semana 5: fase comum com CFO residual, com e sem correção |
 | `scripts/w06_equalization.py` | Semana 6: SIGNAL das 8 taxas, canal seletivo, SNR mínima |
+| `scripts/w07_payload.py` | Semana 7: PSDU completo, descrambling, FCS, BER e aceitação do CRC |
 
 Todos correm com `python3 scripts/<nome>.py` a partir da raiz do repositório e
 escrevem em `results/`. Verificado em 2026-12-01 com numpy 2.5.5 e
@@ -153,11 +154,11 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
 
 ![Dois sinais que não são preâmbulos e passam o critério](../results/w2_false_alarm.png)
 
-(valores = tramas detetadas de 6; espúrias por 6 tramas: 29–32 com 0,3, 0–1 com
-0,5–0,9 até 12 dB, e 1,5–4,25 com 0,5–0,8 a 20 dB).
+(valores = tramas detetadas de 6; espúrias por 6 tramas: ~30–33 com 0,3; 2,75–7,75
+com 0,4; 0–6 com 0,5–0,6, a subir com a SNR; 0–2,5 com 0,7–0,9).
 
 - **0,8, o valor do flowgraph, é uma boa escolha:** 6/6 até 6 dB e 2,5/6 a 4 dB,
-  com deteções espúrias abaixo de uma por trama (1,5 em 6 tramas a 20 dB, dos
+  com deteções espúrias abaixo de uma por trama (2,5 em 6 tramas a 20 dB, dos
   picos de `c[n]` no fim das tramas).
 - Baixar para 0,3 não ganha tramas e multiplica as tags (fragmentação: `c[n]`
   fica acima do limiar depois do STF e o `COPY` só exige `MIN_GAP = 480`
@@ -194,7 +195,7 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
 - **O critério de aceitação é o par de picos, não a deteção**: a busca só olha
   para as 4 correlações maiores e não valida a plausibilidade do par.
 - Erro de relógio (até 160 ppm) não altera o alinhamento; só faz `beta` derivar
-  (0,45° ao longo da trama a 160 ppm) — é o que a Semana 5 corrige.
+  (0,63° ao longo da trama a 160 ppm) — é o que a Semana 5 corrige.
 
 ### 5.5 Semana 5 — correção de fase
 
@@ -203,16 +204,16 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
 | CFO residual | EVM com correção | EVM sem correção | `beta` no fim |
 |---:|---:|---:|---:|
 | 0 kHz | 0,099 | 0,099 | 0,0° |
-| 3 kHz | 0,101 | 0,806 | 161,5° |
+| 3 kHz | 0,101 | 0,806 | 161,6° |
 | 15 kHz | 0,145 | 0,745 | 807,5° |
-| 30 kHz | 0,244 | 0,821 | 1 615,0° |
+| 30 kHz | 0,243 | 0,821 | 1 616,1° |
 
 - `beta = arg(p·s₁₁ + p·s₂₅ + p·s₃₉ − p·s₅₃)` é a estimativa de máxima
   verosimilhança da fase comum **com pilotos de igual magnitude**; a "regressão
   linear" do guião seria a média pesada por `|H_k|`, que só importa com canal
   seletivo.
 - `beta` cresce linearmente com o índice do símbolo, com a inclinação
-  `2π·Δf·80/Fs` (161,5° aos 3 kHz, 1 615° aos 30 kHz) — confirma a origem no CFO
+  `2π·Δf·80/Fs` (161,6° aos 3 kHz, 1 616° aos 30 kHz) — confirma a origem no CFO
   residual e permite estimá-lo a partir dos pilotos.
 - O SIGNAL descodifica mesmo sem correção (é o primeiro símbolo); são os 35
   símbolos de dados que acumulam a rotação.
@@ -232,6 +233,43 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
   seguimento de canal: a estimativa é assumida constante durante a trama.
 - SNR mínima: paridade do SIGNAL passa até ~8 dB (é 1 bit, 50 % por acaso); o
   LENGTH só é fiável a partir de ~15 dB. Sem SIGNAL, o payload é irrecuperável.
+
+### 5.7 Semana 7 — payload completo, descrambling e CRC
+
+A cadeia fecha-se: decisão dura → desentrelaçamento → Viterbi → descrambling →
+SERVICE + PSDU → FCS. Numa trama de 100 bytes a 30 dB, o payload sai byte a
+byte igual ao transmitido e o CRC aceita-a, nas três modulações de taxa 1/2:
+
+| Codificação | Símbolos | Payload | FCS | Estado do LFSR | BER |
+|---|---:|---:|:---:|---:|---:|
+| BPSK 1/2 | 35 | igual | ok | 0x36 | 0,000 |
+| QPSK 1/2 | 18 | igual | ok | 0x36 | 0,000 |
+| 16-QAM 1/2 | 9 | igual | ok | 0x36 | 0,000 |
+
+BER e taxa de tramas aceites pelo CRC (10 realizações por ponto):
+
+| SNR | BPSK BER | BPSK FCS | QPSK BER | QPSK FCS | 16-QAM BER | 16-QAM FCS |
+|---:|---:|---:|---:|---:|---:|---:|
+| 12 dB | 0,069 | 0,2 | 0,230 | 0,0 | 0,458 | 0,0 |
+| 15 dB | 0,003 | 0,8 | 0,058 | 0,1 | 0,398 | 0,0 |
+| 18 dB | 0,000 | 1,0 | 0,021 | 0,4 | 0,299 | 0,0 |
+| 24 dB | 0,000 | 1,0 | 0,000 | 1,0 | 0,080 | 0,5 |
+| 30 dB | 0,000 | 1,0 | 0,000 | 1,0 | 0,000 | 0,9 |
+
+![BER do payload e aceitação do CRC](../results/w7_snr.png)
+
+Três resultados que valem por si:
+
+- **Sem descrambling, metade dos bits saem invertidos** (BER 0,504) e o CRC falha
+  sempre; com descrambling, 0,000. O estado do scrambler não é a semente do
+  transmissor: os 7 primeiros bits transmitidos são o feedback do LFSR, e o que
+  o recetor lê (0x36 para a semente 0x5D) já é o estado depois de 7 desvios.
+- **O CRC nunca aceitou uma trama errada:** em 270 tramas medidas, `fcs_ok` e
+  `payload_ok` coincidem sempre; nas 35 tramas com erros a SNR baixa, nenhuma
+  passou (probabilidade de falso positivo 2⁻³²).
+- **O comprimento manda na probabilidade de passar:** a 12 dB, tramas de 20
+  bytes passam 60 % das vezes, de 100 bytes 20 %, de 500 ou 1500 nenhuma — com o
+  mesmo BER, basta um bit errado em qualquer ponto.
 
 ---
 
@@ -262,6 +300,19 @@ E um do lado do modelo da Semana 2: **`sync_short` só implementava o estado
 `SEARCH`**, o que inflacionava o número de tags em ~40× (228 tags para 6 tramas).
 A experiência passou a replicar também o `COPY` (`MIN_GAP = 480`,
 `MAX_SAMPLES = 43 200`).
+
+Na Semana 7 apareceram mais dois, ambos invisíveis até se olhar para os bytes:
+
+6. **Os bits de cauda estavam no sítio errado.** O modelo punha a zero os últimos
+   6 bits do bloco scramblerizado (que são padding); o módulo põe a zero a
+   cauda, na posição `16 + 8·L`, e deixa o padding scramblerizado depois dela
+   (`utils.cc:151`). Até à Semana 6 o erro era absorvido pela sorte; a comparação
+   byte a byte denunciou-o.
+7. **O Viterbi forçava o estado final 0.** Como há padding depois da cauda, o
+   codificador não acaba no estado 0; o `viterbi_decoder` do módulo traça o
+   caminho a partir do melhor dos 64 estados
+   (`viterbi_decoder_generic.cc:303-310`). Com o estado forçado, a cauda saía
+   sempre errada (BER 1/140 a 30 dB).
 
 ---
 
@@ -450,13 +501,14 @@ ao resto.
 python3 -m venv .venv && . .venv/bin/activate
 pip install numpy matplotlib
 
-# reproduzir todas as experiências (≈30 s)
+# reproduzir todas as experiências (≈2 min; o w07 é o mais lento)
 python3 scripts/wifi_sim.py
 python3 scripts/w02_sync_short.py
 python3 scripts/w03_long_sync.py
 python3 scripts/w04_symbol_alignment.py
 python3 scripts/w05_phase_correction.py
 python3 scripts/w06_equalization.py
+python3 scripts/w07_payload.py
 
 # Semana 1 precisa da captura
 python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin
@@ -467,7 +519,7 @@ docs/RELATORIO.md          este documento
 docs/PLANO.md              calendário e estado
 docs/wiki/Week-0N.md       páginas por semana
 scripts/wifi_sim.py        modelo TX+RX
-scripts/w0N_*.py           experiências das semanas 2 a 6
+scripts/w0N_*.py           experiências das semanas 2 a 7
 results/                   figuras e CSVs citados na wiki
 flowgraphs/projeto.grc     flowgraph de receção da captura
 captures/                  capturas IQ (fora do git)
@@ -477,12 +529,14 @@ captures/                  capturas IQ (fora do git)
 
 ## 10. Conclusão
 
-Até à Semana 6 está estudada e medida a cadeia completa de PHY do recetor:
+Até à Semana 7 está estudada e medida a cadeia completa de PHY do recetor:
 deteção por autocorrelação, confirmação e CFO pelo `Sync Long`, alinhamento de
-símbolos, correção de fase pelos pilotos, equalização LS e descodificação do
-SIGNAL. O que se aprendeu que não está no paper está nas secções 5.2 (o limiar é
-um compromisso e o `c[n]` não é limitado a 1), 5.3 (o viés de 2,7 kHz e a
-obrigatoriedade de `Delay = sync_length`) e 5.6 (a inversão dos bits do RATE).
+símbolos, correção de fase pelos pilotos, equalização LS, descodificação do
+SIGNAL, e o payload até ao FCS. O que se aprendeu que não está no paper está nas
+secções 5.2 (o limiar é um compromisso e o `c[n]` não é limitado a 1), 5.3 (o
+viés de 2,7 kHz e a obrigatoriedade de `Delay = sync_length`), 5.6 (a inversão
+dos bits do RATE) e 5.7 (a cauda antes do padding, o estado implícito do
+scrambler e o CRC por resíduo).
 
 O que falta é confirmação experimental com o módulo a correr sobre uma captura
 real — não mais teoria. O guia da secção 8 existe precisamente para isso: cada

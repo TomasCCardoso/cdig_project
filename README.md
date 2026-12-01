@@ -27,7 +27,7 @@ scripts/               utilitários (plots, análise de .pcap, etc.)
 - Registar problemas e como foram resolvidos em "Problemas e soluções" na página da semana (conta para *problem solving*)
 
 ## Estado
-Ver [docs/PLANO.md](docs/PLANO.md) e o [relatório consolidado das semanas 1–6](docs/RELATORIO.md), que inclui o guia de GNU Radio (instalação, flowgraph, tags, captura e Wireshark).
+Ver [docs/PLANO.md](docs/PLANO.md) e o [relatório consolidado das semanas 1–7](docs/RELATORIO.md), que inclui o guia de GNU Radio (instalação, flowgraph, tags, captura e Wireshark).
 
 ## Referência
 B. Bloessl, M. Segata, C. Sommer, F. Dressler, *An IEEE 802.11a/g/p OFDM Receiver for GNU Radio*, SRIF'13.
