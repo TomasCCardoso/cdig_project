@@ -1,0 +1,9 @@
+encoding,bits_por_simbolo,simbolos,periodo,payload_ok,fcs_ok,ber
+BPSK_1_2,24,35,1,True,True,0.0000
+BPSK_3_4,36,23,3,True,True,0.0000
+QPSK_1_2,48,18,1,True,True,0.0000
+QPSK_3_4,72,12,3,True,True,0.0000
+QAM16_1_2,96,9,1,True,True,0.0000
+QAM16_3_4,144,6,3,True,True,0.0000
+QAM64_2_3,192,5,2,True,True,0.0000
+QAM64_3_4,216,4,3,True,True,0.0000

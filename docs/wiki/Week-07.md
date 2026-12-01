@@ -184,15 +184,13 @@ verificação do FCS, e saem como PSDU byte a byte. Em simulação, uma trama de
 bytes descodifica sem erros a partir de ~15 dB (BPSK 1/2), ~21 dB (QPSK 1/2) e
 ~30 dB (16-QAM 1/2), e o CRC nunca aceitou uma trama errada.
 
-O que continua em falta no modelo é o *puncturing* (taxas 3/4 e 2/3), que o
-módulo usa e o modelo não implementa: todas as medições desta página são de taxa
-1/2. As três modulações partilham o mesmo código convolucional de taxa 1/2 e
-diferem só no mapeamento, o que é suficiente para mostrar o efeito da constelação
-na BER, mas não cobre as oito taxas do SIGNAL.
+As medições desta página são todas de taxa 1/2. O *puncturing*, que dá as taxas
+3/4 e 2/3 a partir do mesmo código, está na página
+[Puncturing](Puncturing.md), onde o modelo descodifica as oito taxas do SIGNAL.
 
 ### Pontos em aberto (para a Semana 8)
 
-- Implementar *puncturing* e *depuncturing* para descodificar 3/4 e 2/3.
+- ~~Implementar *puncturing* e *depuncturing*~~ — feito, ver [Puncturing](Puncturing.md).
 - Receber over the air e comparar o PSDU com o que o Wireshark mostra.
 - Descodificar o cabeçalho MAC (endereços, tipo, sequência) a partir do PSDU.
 
@@ -214,4 +212,4 @@ na BER, mas não cobre as oito taxas do SIGNAL.
 - [x] BER e taxa de FCS em função da SNR e do comprimento.
 - [x] CRC como detetor: nenhuma trama errada aceite.
 - [ ] Repetir com uma captura real e comparar os bytes com o Wireshark.
-- [ ] Implementar *puncturing* para as taxas 3/4 e 2/3.
+- [x] Implementar *puncturing* para as taxas 3/4 e 2/3 (ver [Puncturing](Puncturing.md)).

@@ -89,7 +89,7 @@ Gera-se STF + LTS + SIGNAL (sem dados) para cada uma das oito taxas, com 30 dB d
 
 As oito taxas descodificam corretamente: taxa, comprimento e paridade. A partir do comprimento o módulo calcula o número de símbolos de dados, `ceil((16 + 8·L + 6)/n_dbps)`, e o número de bits por subportadora — é assim que o recetor "sabe" o que vem a seguir.
 
-Para os dados, o modelo só implementa codificação de taxa 1/2 (o módulo usa *puncturing* para 3/4 e 2/3); nas três modulações de taxa 1/2 o payload descodifica sem erros:
+Para os dados, nesta semana o modelo só tinha codificação de taxa 1/2 (o módulo usa *puncturing* para 3/4 e 2/3, implementado depois em [Puncturing](Puncturing.md)); nas três modulações de taxa 1/2 o payload descodifica sem erros:
 
 | Codificação | Símbolos de dados | BER (30 dB) |
 |---|---:|---:|
@@ -130,7 +130,7 @@ O paper (secção 2.6) é explícito: *"the current implementation … assumes t
 - `H[k]` é estimado apenas nos 52 subportadoras usadas e assumido constante durante a trama. Um canal que varie durante os 4 µs de um símbolo (ou entre os dois LTS) não é seguido.
 - A SNR de `ls.cc` assume que `Y₁ − Y₂` é só ruído. Com CFO residual ou canal variável, essa diferença contém sinal e a SNR é subestimada.
 - A decisão é dura (`decision_maker`), sem informação suave para o Viterbi; em 64-QAM a penalização face a um recetor com LLR é grande.
-- O modelo NumPy tem a mesma estrutura, mas não implementa *puncturing* (só taxa 1/2) nem o *descrambler* — daí as comparações de BER serem feitas sobre os bits ainda scramblerizados.
+- Nesta semana o modelo NumPy tinha a mesma estrutura mas só taxa 1/2 e sem *descrambler* — daí as comparações de BER serem feitas sobre os bits ainda scramblerizados. Isso foi completado depois: *puncturing* e as oito taxas em [Puncturing](Puncturing.md), payload e FCS na [Semana 7](Week-07.md).
 
 ## 8. Conclusão
 

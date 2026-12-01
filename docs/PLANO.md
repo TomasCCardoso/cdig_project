@@ -13,5 +13,5 @@
 | 4 | Alinhamento de símbolo (sec. 2.4) | Fig. 3, eq. 6-8 no código | [x] |
 | 5 | Correção de fase (sec. 2.5) | Pilotos e regressão linear | [x] |
 | 6 | Equalização e Signal Field (sec. 2.6-2.7) | Descodificar o SIGNAL | [x] |
-| 7 | Payload: demod, deinterleaving, descrambling (sec. 2.8) | PSDU byte a byte, FCS, BER e aceitação do CRC | [x] |
+| 7 | Payload: demod, deinterleaving, descrambling (sec. 2.8) | PSDU byte a byte, FCS, BER e aceitação do CRC; *puncturing* e as 8 taxas | [x] |
 | 8 | Descodificação e AP real (sec. 2.8, 3) | Over the air + Wireshark | [ ] |

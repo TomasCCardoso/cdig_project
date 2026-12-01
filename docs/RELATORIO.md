@@ -21,7 +21,7 @@ vista de conjunto.
 | 4 | Alinhamento de símbolos (sec. 2.4) | Fig. 3, eq. 6–8 mapeadas, precisão do `frame_start` com ruído e com ppm | [x] |
 | 5 | Correção de fase (sec. 2.5) | `beta`/`er` no código, linearidade com o CFO residual, EVM com e sem correção | [x] |
 | 6 | Equalização e SIGNAL (sec. 2.6–2.7) | Equalizador LS, as 8 taxas descodificadas, canal seletivo, SNR mínima do SIGNAL | [x] |
-| 7 | Payload completo (sec. 2.8) | Descrambling, FCS (CRC-32) e PSDU byte a byte; BER e aceitação do CRC por SNR | [x] |
+| 7 | Payload completo (sec. 2.8) | Descrambling, FCS (CRC-32) e PSDU byte a byte; *puncturing* e as oito taxas; BER e aceitação do CRC por SNR | [x] |
 | 8 | Over the air + Wireshark (sec. 3) | — | [ ] |
 
 Tudo o que está marcado foi medido **em simulação**, com um modelo NumPy que
@@ -55,8 +55,9 @@ código e diz porquê (o caso mais claro é o dos bits do RATE, secção 6.3).
 
 ### 2.1 Limitações do método
 
-- O modelo implementa **taxa 1/2 apenas** (o módulo usa *puncturing* para 3/4 e
-  2/3), por isso as comparações de BER são entre bits ainda scramblerizados.
+- O modelo cobre as **oito taxas** (*puncturing* incluído, ver
+  [Puncturing](wiki/Puncturing.md)) e o payload completo com descrambling e FCS;
+  as comparações de BER são sobre os bits do payload, não sobre o MAC.
 - Decisão dura em todas as constelações; o módulo também, mas um recetor com LLR
   teria outra curva.
 - Uma trama isolada por execução: não se replica o preenchimento de zeros do
@@ -83,6 +84,7 @@ veria com o módulo.
 | `scripts/w05_phase_correction.py` | Semana 5: fase comum com CFO residual, com e sem correção |
 | `scripts/w06_equalization.py` | Semana 6: SIGNAL das 8 taxas, canal seletivo, SNR mínima |
 | `scripts/w07_payload.py` | Semana 7: PSDU completo, descrambling, FCS, BER e aceitação do CRC |
+| `scripts/w07_puncturing.py` | Puncturing: padrões, invertibilidade, as oito taxas e custo em SNR |
 
 Todos correm com `python3 scripts/<nome>.py` a partir da raiz do repositório e
 escrevem em `results/`. Verificado em 2026-12-01 com numpy 2.5.5 e
@@ -92,7 +94,7 @@ precisa de `captures/Sample1_20MHz_Channel36.bin`).
 
 ### 3.2 Resultados
 
-21 ficheiros em `results/`: 11 figuras (`w1_*` a `w6_*`) e 10 CSVs com os números
+28 ficheiros em `results/`: 14 figuras e 14 CSVs (`w1_*` a `w7_*`) com os números
 exatos de cada tabela da wiki.
 
 ### 3.3 Documentação
@@ -270,6 +272,13 @@ Três resultados que valem por si:
 - **O comprimento manda na probabilidade de passar:** a 12 dB, tramas de 20
   bytes passam 60 % das vezes, de 100 bytes 20 %, de 500 ou 1500 nenhuma — com o
   mesmo BER, basta um bit errado em qualquer ponto.
+
+Com o *puncturing* o modelo passou a descodificar as oito taxas: a mesma trama de
+100 bytes ocupa 35 símbolos em BPSK 1/2 e apenas 4 em 64-QAM 3/4, com payload e
+FCS corretos. O custo teórico de 3/4 face a 1/2 (~1,8 dB, `10·log₁₀(1,5)`) não é
+resolvido pelas 20 realizações usadas — as duas curvas sobrepõem-se dentro da
+incerteza — o que fica registado como limitação em
+[Puncturing](wiki/Puncturing.md).
 
 ---
 
