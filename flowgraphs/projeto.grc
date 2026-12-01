@@ -164,7 +164,7 @@ blocks:
     alias: ''
     append: 'False'
     comment: ''
-    file: /home/cardoso/cdig_project/results/c_gr.bin
+    file: results/c_gr.bin
     type: float
     unbuffered: 'False'
     vlen: '1'
@@ -182,7 +182,7 @@ blocks:
     alias: ''
     begin_tag: pmt.PMT_NIL
     comment: ''
-    file: /home/cardoso/Downloads/Wifi_Project_Baseband_recordings/Sample1_20MHz_Channel36.bin
+    file: captures/Sample1_20MHz_Channel36.bin
     length: '0'
     maxoutbuf: '0'
     minoutbuf: '0'
