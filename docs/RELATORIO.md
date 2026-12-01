@@ -127,6 +127,8 @@ está desviada de uma amostra, ver secção 6.1).
 
 ### 5.1 Semana 1 — deteção por autocorrelação
 
+![c[n] na primeira trama da captura](../results/w1_c_zoom.png)
+
 - Com `N_win = 48`, `c[n]` sobe de ≈0,05 (ruído) para ≈0,98 (patamar) em ~60
   amostras, como na Fig. 2 do paper.
 - `N_win` é um compromisso: 8 e 16 respondem mais cedo mas são ruidosos e
@@ -147,6 +149,10 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
 | 8 dB | 5,25 | 6,00 | 6,00 | 6,00 | 6,00 | 6,00 | 5,00 | 0,50 |
 | 20 dB | 5,25 | 6,00 | 6,00 | 6,00 | 6,00 | 6,00 | 6,00 | 6,00 |
 
+![Deteções e falsos positivos em função do limiar](../results/w2_thresholds.png)
+
+![Dois sinais que não são preâmbulos e passam o critério](../results/w2_false_alarm.png)
+
 (valores = tramas detetadas de 6; espúrias por 6 tramas: 29–32 com 0,3, 0–1 com
 0,5–0,9 até 12 dB, e 1,5–4,25 com 0,5–0,8 a 20 dB).
 
@@ -166,6 +172,8 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
   critério é necessário mas não suficiente — quem valida é o `Sync Long`.
 
 ### 5.3 Semana 3 — Sync Long e CFO
+
+![Correlação do filtro emparelhado e os quatro picos](../results/w3_long_corr.png)
 
 - A estimativa do `Sync Short` é exata (<1 Hz de erro) até ±600 kHz; a partir de
   ±625 kHz dá a volta (`−800 kHz` lê `+450 kHz`, `−800 + 1250`).
@@ -190,6 +198,8 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
 
 ### 5.5 Semana 5 — correção de fase
 
+![Fase comum e EVM por símbolo](../results/w5_phase.png)
+
 | CFO residual | EVM com correção | EVM sem correção | `beta` no fim |
 |---:|---:|---:|---:|
 | 0 kHz | 0,099 | 0,099 | 0,0° |
@@ -208,6 +218,8 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
   símbolos de dados que acumulam a rotação.
 
 ### 5.6 Semana 6 — equalização e SIGNAL
+
+![H[k] estimado num canal com multipath e constelação do SIGNAL](../results/w6_equalizer.png)
 
 - As 8 taxas descodificam taxa, comprimento e paridade sem erros a 30 dB.
 - **Detalhe que não está no paper:** o transmissor escreve o RATE com o MSB
