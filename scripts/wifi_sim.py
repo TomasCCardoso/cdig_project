@@ -191,9 +191,11 @@ def viterbi_decode(bits, final_state=None):
     history = np.zeros((n, 64), dtype=np.int8)
     for t in range(n):
         r0, r1 = bits[2 * t], bits[2 * t + 1]
+        # uma rasura (2) não contribui para a métrica: equivale a um "don't care"
         new = np.full(64, INF)
         for (state, bit, o0, o1, nxt) in _TRELLIS:
-            m = metric[state] + (o0 ^ r0) + (o1 ^ r1)
+            m = metric[state] + (0 if r0 == ERASURE else (o0 ^ r0)) + \
+                (0 if r1 == ERASURE else (o1 ^ r1))
             if m < new[nxt]:
                 new[nxt] = m
                 history[t, nxt] = state      # estado *anterior*, não o bit
@@ -230,6 +232,46 @@ def interleave(bits, n_bpsc, n_cbps, reverse=False):
                 out[i * n_cbps + j] = bits[i * n_cbps + k]
             else:
                 out[i * n_cbps + k] = bits[i * n_cbps + j]
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Puncturing (utils.cc::puncturing e viterbi_decoder/base.cc PUNCTURE_*)
+# --------------------------------------------------------------------------- #
+# O código mãe é de taxa 1/2. Para 3/4 descartam-se 2 de cada 6 bits codificados
+# e para 2/3 descarta-se 1 de cada 4:
+#
+#   PUNCTURE_1_2 = { 1, 1 }              (d_k = 1)
+#   PUNCTURE_2_3 = { 1, 1, 1, 0 }        (d_k = 2)
+#   PUNCTURE_3_4 = { 1, 1, 1, 0, 0, 1 }  (d_k = 3)
+PUNCTURE_PATTERNS = {1: (1, 1), 2: (1, 1, 1, 0), 3: (1, 1, 1, 0, 0, 1)}
+PUNCTURE_PERIOD = {"1_2": 1, "2_3": 2, "3_4": 3}
+ERASURE = 2          # valor que o depuncture insere (base.cc:45)
+
+
+def puncture_period(encoding_name):
+    return PUNCTURE_PERIOD["_".join(encoding_name.split("_")[-2:])]
+
+
+def puncture(bits, encoding_name):
+    """Descarta os bits marcados com 0 no padrão da taxa (utils.cc::puncturing)."""
+    pattern = PUNCTURE_PATTERNS[puncture_period(encoding_name)]
+    bits = np.asarray(bits, dtype=int)
+    keep = np.array([pattern[i % len(pattern)] == 1 for i in range(len(bits))], dtype=bool)
+    return bits[keep]
+
+
+def depuncture(bits, encoding_name):
+    """Reinsere os bits descartados como rasuras (valor 2), antes do Viterbi."""
+    pattern = PUNCTURE_PATTERNS[puncture_period(encoding_name)]
+    bits = np.asarray(bits, dtype=int)
+    n_out = len(bits) * len(pattern) // sum(pattern)
+    out = np.full(n_out, ERASURE, dtype=int)
+    j = 0
+    for i in range(n_out):
+        if pattern[i % len(pattern)] == 1:
+            out[i] = bits[j]
+            j += 1
     return out
 
 
@@ -339,7 +381,8 @@ def encode_psdu(psdu, encoding_name="BPSK_1_2", seed=0x5D):
     scrambled[tail:tail + 6] = 0
 
     coded = conv_encode(scrambled)[:n_data_bits * 2]
-    inter = interleave(coded, n_bpsc, n_cbps)
+    punctured = puncture(coded, encoding_name)          # n_sym * n_cbps bits
+    inter = interleave(punctured, n_bpsc, n_cbps)
     symbols = map_bits(inter, n_bpsc).reshape(n_sym, 48)
     return symbols, scrambled
 
@@ -589,11 +632,12 @@ def frame_equalizer(symbols, bw=20e6, freq=5.18e9, eps0=0.0, algo="LS",
 
 
 def decode_data(symbols48, encoding_name):
-    """Demodula + desentrelaça + Viterbi os símbolos de dados de uma trama."""
+    """Demodula + desentrelaça + depuncture + Viterbi os símbolos de dados."""
     rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
-    bits = np.concatenate([demap(s, n_bpsc) for s in symbols48])
+    bits = np.concatenate([demap(s, n_bpsc) for s in symbols48])[: n_cbps * len(symbols48)]
     deint = interleave(bits, n_bpsc, n_cbps, reverse=True)
-    return viterbi_decode(deint[: (len(deint) // 2) * 2])
+    dep = depuncture(deint, encoding_name) if puncture_period(encoding_name) > 1 else deint
+    return viterbi_decode(dep[: (len(dep) // 2) * 2])
 
 
 # --------------------------------------------------------------------------- #
@@ -658,7 +702,8 @@ def decode_psdu(symbols48, encoding_name, psdu_len):
     bits = np.concatenate([demap(s, n_bpsc) for s in symbols48])
     bits = bits[: n_cbps * len(symbols48)]
     deint = interleave(bits, n_bpsc, n_cbps, reverse=True)
-    decoded = viterbi_decode(deint[: (len(deint) // 2) * 2])
+    dep = depuncture(deint, encoding_name) if puncture_period(encoding_name) > 1 else deint
+    decoded = viterbi_decode(dep[: (len(dep) // 2) * 2])
 
     lfsr_state = 0
     for i in range(7):

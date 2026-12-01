@@ -74,7 +74,8 @@ def decode_at(snr_db, encoding="BPSK_1_2", psdu_len=100, seed=0):
     bits = np.concatenate([w.demap(e, w.ENCODINGS[encoding][1])
                            for e in rx["symbols"][1:]])
     deint = w.interleave(bits, *w.ENCODINGS[encoding][1:3], reverse=True)
-    raw = w.viterbi_decode(deint[:(len(deint) // 2) * 2])
+    dep = w.depuncture(deint, encoding) if w.puncture_period(encoding) > 1 else deint
+    raw = w.viterbi_decode(dep[:(len(dep) // 2) * 2])
     raw_bits = raw[16:16 + 8 * psdu_len]
     raw_bytes = np.packbits(raw_bits.reshape(-1, 8)[:, ::-1], axis=1).ravel()
     raw_bytes = raw_bytes[:payload_len]      # sem o FCS, para comparar com o payload
