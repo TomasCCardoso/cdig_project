@@ -100,6 +100,16 @@ um router antigo).
 
 ## 5. Procedimento A — loopback com as nossas tramas
 
+0. **Sem atenuador à mão?** Não é preciso para o primeiro teste: o AD9363 tem
+   loopback interno. Com `--loopback digital` as amostras do TX voltam ao RX
+   dentro do chip, sem RF nenhuma e sem risco — é o caminho mais rápido para
+   confirmar que a cadeia toda funciona (e o canal fica perfeito: sem ruído,
+   sem CFO, sem multipercurso).
+
+   ```bash
+   python3 scripts/pluto_capture.py --tx-loopback --loopback digital --repeat 2
+   ```
+
 1. **Liga o hardware**: `TX` → cabo SMA → atenuador de 30 dB → `RX`. Sem
    atenuador, não ligues: o TX pode chegar a +7 dBm e o RX não gosta.
 2. **Grava** (o script transmite em cíclico e recebe ao mesmo tempo):
@@ -145,6 +155,7 @@ Ajustes úteis:
 | `--encoding` | `BPSK_1_2`, `QPSK_1_2`, `16QAM_1_2`, … (as oito do projeto) |
 | `--tx-freq` | LO do TX diferente do RX: cria um CFO controlado (Semana 3 e 5) |
 | `--repeat` | nº de capturas seguidas (`_b0`, `_b1`, …) |
+| `--loopback digital` | devolve o TX ao RX dentro do chip: sem RF e sem atenuador |
 
 ## 6. Procedimento B — um AP real no canal 36
 

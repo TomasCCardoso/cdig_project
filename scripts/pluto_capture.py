@@ -158,6 +158,9 @@ def main(argv: list[str]) -> int:
                     help="ficheiro de saída (default captures/pluto_ch36_20msps.bin)")
     ap.add_argument("--tx-loopback", action="store_true",
                     help="transmite as nossas tramas 802.11a em cíclico e recebe-as")
+    ap.add_argument("--loopback", choices=("none", "digital", "rf"), default="none",
+                    help="loopback interno do AD9363 (exige --tx-loopback): 'digital' "
+                         "não irradia nada e dispensa o atenuador")
     ap.add_argument("--encoding", default="BPSK_1_2", help="modulação do loopback")
     ap.add_argument("--psdu-len", type=int, default=100, help="LENGTH/PSDU do loopback (bytes)")
     ap.add_argument("--gap-ms", type=float, default=1.0, help="silêncio entre tramas (ms)")
@@ -187,6 +190,8 @@ def main(argv: list[str]) -> int:
 
     if args.samples <= 0:
         die("--samples tem de ser positivo")
+    if args.loopback != "none" and not args.tx_loopback:
+        die("--loopback precisa de --tx-loopback: é o TX que volta ao RX")
 
     adi = load_adi()
 
@@ -221,6 +226,12 @@ def main(argv: list[str]) -> int:
 
     # --- TX opcional (full duplex) -----------------------------------------
     meta = None
+    if args.loopback != "none":
+        try:
+            sdr.loopback = {"digital": 1, "rf": 2}[args.loopback]
+            print(f"loopback {args.loopback} ligado no AD9363 (sem RF no caso 'digital')")
+        except Exception as exc:  # noqa: BLE001 - depende do firmware
+            die(f"este firmware não expõe o loopback ({exc}); usa o cabo com atenuador")
     if args.tx_loopback:
         buf, meta = loopback_buffer(args, int(args.rate))
         sdr.tx_lo = int(args.tx_freq or args.freq)
