@@ -55,6 +55,12 @@ def die(msg: str) -> None:
 def load_adi():
     try:
         import adi  # noqa: F401
+    except OSError as exc:
+        # o pyadi-iio importa, mas o iio (pylibiio) não: versão da libiio
+        die(f"o pyadi-iio está instalado mas o iio não arranca: {exc}\n"
+            "       Se diz 'libiio version 1.x required, found version 0', o pylibiio\n"
+            "       do pip é 1.x e a libiio do sistema é 0.x (Ubuntu 24.04 = 0.26):\n"
+            "       pip install 'pylibiio<1'")
     except ImportError:
         die("falta o pyadi-iio no python3 que estás a usar.\n"
             "       Num venv:  python3 -m venv .venv && source .venv/bin/activate\n"
@@ -140,7 +146,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--uri", default=DEFAULT_URI,
-                    help=f"URI do Pluto (default {DEFAULT_URI}; 'usb:' também serve)")
+                    help=f"URI do Pluto (default {DEFAULT_URI}); o iio_info -s mostra "
+                         "as vias, p.ex. usb:1.6.5 ou ip:pluto.local")
     ap.add_argument("--info", action="store_true", help="só listar o contexto e os dispositivos")
     ap.add_argument("--freq", type=float, default=5.18e9,
                     help="frequência central do RX em Hz (default 5.18e9 = canal 36)")

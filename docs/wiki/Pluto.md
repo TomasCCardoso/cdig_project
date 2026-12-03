@@ -53,8 +53,18 @@ cd ~/cdig_project                            # a raiz do projeto
 python3 -m venv .venv                        # o repositório ignora .venv/ (não é .env)
 source .venv/bin/activate                    # o prompt passa a mostrar (.venv)
 pip install --upgrade pip
-pip install pyadi-iio numpy matplotlib pyyaml
+pip install pyadi-iio "pylibiio<1" numpy matplotlib pyyaml
 ```
+
+O `"pylibiio<1"` é de propósito: o `pyadi-iio` pede `pylibiio >= 0.25` e o `pip`
+escolheria a 1.x, que **exige libiio 1.x** — e o Ubuntu 24.04 traz a 0.26 (v0).
+Sem o pin o erro é:
+
+```text
+FileNotFoundError: [Errno 2] libiio version 1.x required, found version 0
+```
+
+Se já instalaste sem o pin, basta `pip install "pylibiio<1"`.
 
 O `pyadi-iio` declara `pylibiio` como dependência e o `pip` instala os dois; o
 que tem de existir à parte é a libiio do sistema (`libiio0`). Com o ambiente
@@ -388,6 +398,7 @@ constelação mais densa continua a descodificar — é o oposto do teste de SNR
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `falta o pyadi-iio` | o `python3` não é o do venv (ou o venv não existe) | `python3 -m venv .venv && source .venv/bin/activate && pip install pyadi-iio numpy matplotlib` |
+| `libiio version 1.x required, found version 0` | o `pip` instalou `pylibiio` 1.x e o sistema tem libiio 0.26 | `pip install "pylibiio<1"` |
 | `não consegui abrir o Pluto` | URI errado, cabo, firmware | `iio_info -s`; `--uri usb:`; ver `dmesg` |
 | `ADC saturado` | ganho a mais com o atenuador | `--gain 20` ou atenuador de 40 dB |
 | Sinal muito fraco no loopback | atenuador a mais ou cabo mal ligado | `--gain 60`, confirma TX/RX nas portas certas |
