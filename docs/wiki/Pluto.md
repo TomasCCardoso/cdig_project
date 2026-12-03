@@ -12,6 +12,7 @@ O que já existe no repositório e é usado aqui:
 |---|---|
 | [`scripts/pluto_capture.py`](../../scripts/pluto_capture.py) | grava a captura em `complex64` a 20 MSPS, diagnostica-a e (opcional) transmite as nossas tramas em loopback |
 | [`scripts/plot_autocorr.py`](../../scripts/plot_autocorr.py) | Semana 1 e 2 sobre uma captura real: `c[n]`, patamares, varrimento de `N_win` e do limiar |
+| [`flowgraphs/pluto_rx.grc`](../../flowgraphs/pluto_rx.grc) | captura com o bloco `PlutoSDR Source` do GNU Radio, a 20 MHz e 2,4 GHz (ou 5,18) |
 | [`flowgraphs/projeto.grc`](../../flowgraphs/projeto.grc) | a cadeia completa do módulo sobre uma captura (Tag Debug + tramas no socket) |
 
 ## 1. O que o Pluto permite — e o que não permite
@@ -155,6 +156,33 @@ Ajustes úteis:
 | `--tx-freq` | LO do TX diferente do RX: cria um CFO controlado (Semana 3 e 5) |
 | `--repeat` | nº de capturas seguidas (`_b0`, `_b1`, …) |
 | `--loopback digital` | devolve o TX ao RX dentro do chip: sem RF e sem atenuador |
+
+### 5.1 Alternativa: o mesmo com o GRC (`pluto_rx.grc`)
+
+Se preferires gravar pelo GNU Radio em vez do script, abre
+[`flowgraphs/pluto_rx.grc`](../../flowgraphs/pluto_rx.grc). Tem três blocos: o
+`PlutoSDR Source` (categoria *[Industrial IO] → PlutoSDR*, já incluído no GNU
+Radio 3.10 — não precisas de `gr-iio` à parte), um `Head` que limita a captura a
+`n_samples` e um `File Sink` em complexo.
+
+| Variável | Valor por omissão | Nota |
+|---|---|---|
+| `samp_rate` | 20e6 | tem de ser 20 MSPS: é a numeração do 802.11a |
+| `bandwidth` | 20e6 | a banda do paper; o máximo do Pluto é 20 MHz |
+| `freq` | 2437e6 | canal 6 em 2,4 GHz; para o paper põe `5180e6` (canal 36) |
+| `gain` | 40 | ganho manual (0…73 dB); sem AGC, o `c[n]` não é “bombeado” |
+| `n_samples` | 40000 | 2 ms; muito mais e o USB 2.0 perde amostras |
+| `out_file` | `captures/pluto_rx.bin` | complex64 intercalado, o formato do projeto |
+
+O `uri` fica vazio de propósito: o bloco descobre o Pluto sozinho
+(`iio.get_pluto_uri()`). O `type` está em `fc32`, por isso o que sai é o mesmo
+`complex64` que o `plot_autocorr.py` e o `projeto.grc` lêem; se mudares para
+`sc16`, o ficheiro fica em int16 e tens de o converter com
+`pluto_capture.py --from-cs16`.
+
+Corre com F6. Quando o `Head` chega às `n_samples` deixa de consumir e o
+flowgraph fica parado — o ficheiro já está escrito; para com F7. O GRC gera o
+`flowgraphs/pluto_rx.py` (Generate), que podes correr à mão.
 
 ## 6. Procedimento B — um AP real no canal 36
 

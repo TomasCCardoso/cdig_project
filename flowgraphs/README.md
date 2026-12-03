@@ -1,11 +1,17 @@
 # Flowgraphs
 
-Um único flowgraph, o do projeto:
+Dois flowgraphs:
 
 | Ficheiro | O que é |
 |---|---|
 | `projeto.grc` | recebe uma captura IQ de `captures/` e corre a cadeia do módulo até ao MAC |
-| `projeto.py` | o Python gerado pelo GRC a partir do `.grc` (não editar à mão) |
+| `projeto.py` | o Python gerado pelo GRC a partir do `projeto.grc` (não editar à mão) |
+| `pluto_rx.grc` | captura com o ADALM-PLUTO (bloco `PlutoSDR Source`) a 20 MHz, 2,4 GHz ou 5,18 GHz |
+
+Para gravar com o Pluto: abre o `pluto_rx.grc`, ajusta `freq` (2437e6 = canal 6,
+5180e6 = canal 36), `gain` e `n_samples`, e corre com F6 — escreve
+`captures/pluto_rx.bin`, já no formato que o `plot_autocorr.py` e o `projeto.grc`
+lem. Detalhes em [`docs/wiki/Pluto.md`](../docs/wiki/Pluto.md#51-alternativa-o-mesmo-com-o-grc-pluto_rxgrc).
 
 Abre o `projeto.grc` no GNU Radio Companion 3.10 e corre com F6. O `File Source`
 lê `captures/Sample1_20MHz_Channel36.bin` por omissão (caminho relativo à raiz do

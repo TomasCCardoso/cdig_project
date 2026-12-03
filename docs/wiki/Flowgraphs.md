@@ -2,9 +2,14 @@
 
 `flowgraphs/projeto.grc` é o flowgraph do projeto: lê uma captura IQ de
 `captures/` e corre a cadeia do módulo do princípio ao fim, até às tramas MAC.
-É o único `.grc` do repositório — `flowgraphs/projeto.py` é o Python que o GRC
-gera a partir dele, e as experiências de cada semana estão nas páginas
-[Week-01](Week-01.md) … [Week-07](Week-07.md), medidas com o modelo NumPy.
+`flowgraphs/projeto.py` é o Python que o GRC gera a partir dele, e as
+experiências de cada semana estão nas páginas [Week-01](Week-01.md) …
+[Week-07](Week-07.md), medidas com o modelo NumPy.
+
+Há um segundo `.grc`, para a captura: `flowgraphs/pluto_rx.grc` (bloco
+`PlutoSDR Source`, 20 MHz, 2,4 GHz ou 5,18 GHz, escreve
+`captures/pluto_rx.bin`) — descrito em
+[Pluto](Pluto.md#51-alternativa-o-mesmo-com-o-grc-pluto_rxgrc).
 
 ## 1. Como correr
 

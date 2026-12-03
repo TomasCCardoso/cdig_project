@@ -546,7 +546,8 @@ scripts/w0N_*.py           experiências das semanas 2 a 7
 scripts/check_grc.py       validador dos .grc (sem GNU Radio)
 scripts/pluto_capture.py   capturas do ADALM-PLUTO em complex64 @ 20 MSPS
 results/                   figuras e CSVs citados na wiki
-flowgraphs/projeto.grc     flowgraph de receção da captura (o único .grc)
+flowgraphs/projeto.grc     flowgraph de receção de uma captura
+flowgraphs/pluto_rx.grc    captura com o ADALM-PLUTO (20 MHz, 2,4/5,18 GHz)
 captures/                  capturas IQ (fora do git)
 ```
 
