@@ -99,13 +99,11 @@ exatos de cada tabela da wiki.
 
 ### 3.3 Documentação
 
-Há também um `.grc` por semana em `flowgraphs/` (Semanas 1 a 7), que gera a sua
-própria trama e expõe o parâmetro a variar; está descrito em
-[Flowgraphs](wiki/Flowgraphs.md) e ligado, com o parâmetro e o que é suposto ver,
-na respectiva página da semana. Os `.grc` podem ser verificados sem GNU Radio com
-`python3 scripts/check_grc.py` (só precisa de `pyyaml`): valida a estrutura, as
-ligações, as portas e as variáveis usadas, e foi assim que se corrigiram três
-erros que impediam o GRC de gerar o flowgraph. As capturas próprias, feitas com um
+O flowgraph do projeto é `flowgraphs/projeto.grc` (com o `projeto.py` que o GRC
+gera): lê a captura de `captures/` e corre a cadeia do módulo até às tramas MAC.
+Está descrito em [Flowgraphs](wiki/Flowgraphs.md) e pode ser verificado sem GNU
+Radio com `python3 scripts/check_grc.py` (só precisa de `pyyaml`): valida a
+estrutura, as ligações, as portas e as variáveis usadas. As capturas próprias, feitas com um
 ADALM-PLUTO, e o que fazer com elas em cada semana estão em
 [Pluto](wiki/Pluto.md).
 
@@ -401,7 +399,7 @@ importantes:
 
 | Bloco | Parâmetro | Valor | Porquê |
 |---|---|---|---|
-| `File Source` | tipo, ficheiro | `complex`, `captures/Sample1_20MHz_Channel36.bin` | O `.grc` ainda tem um caminho absoluto de Downloads — **corrigir** |
+| `File Source` | tipo, ficheiro | `complex`, `captures/Sample1_20MHz_Channel36.bin` | caminho relativo à raiz do projeto; para outra captura muda aqui |
 | `Throttle` | taxa | `20e6` | A captura é de 20 Msps; throttle baixo abafa a cadeia |
 | `Delay` (×2) | atraso | `16` e `240` | 16 = período do STS; 240 = `sync_length` do `Sync Long` |
 | `FIR Filter` (×2) | taps | `[1]*window_size` | Soma móvel de 48 amostras (eq. 1–3) |
@@ -548,8 +546,7 @@ scripts/w0N_*.py           experiências das semanas 2 a 7
 scripts/check_grc.py       validador dos .grc (sem GNU Radio)
 scripts/pluto_capture.py   capturas do ADALM-PLUTO em complex64 @ 20 MSPS
 results/                   figuras e CSVs citados na wiki
-flowgraphs/w0N_*.grc       um flowgraph por semana (parâmetro a variar)
-flowgraphs/projeto.grc     flowgraph de receção da captura
+flowgraphs/projeto.grc     flowgraph de receção da captura (o único .grc)
 captures/                  capturas IQ (fora do git)
 ```
 

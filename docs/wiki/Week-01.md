@@ -131,39 +131,47 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 - **Número de tramas.** Quantas tramas reais há no primeiro segundo? Ver com o resto da cadeia (SIGNAL e MAC) quantas são descodificadas.
 - **Máximos acima de 1** (conclusão 4): confirmar a explicação medindo `p[n]/p[n−16]` nos instantes em que `c[n] > 1`.
 
-## 7. Checklist da Semana 1 (guia)
+## 7. Problemas e soluções
+
+- **"Nenhum patamar encontrado" (o script avisa).** Ou o `--threshold` está alto
+  demais para o piso da captura, ou o ficheiro não é `complex64`. Um `.bin` de 16
+  bits (`short`, como o `cs16` do Pluto) lido como complexo dá ruído sem
+  estrutura: converte-o primeiro.
+- **`c[n]` quase sempre a 1, mesmo no silêncio.** A captura não é de 20 MSPS. O
+  lag de 16 amostras e a janela assumem a numeração do 802.11a a 20 MHz; a outra
+  taxa o coeficiente deixa de ter significado.
+- **`c[n]` maior do que 1.** Não é erro: a normalização é só por `p[n]`, e pela
+  desigualdade de Cauchy–Schwarz o rácio passa de 1 quando a energia da janela
+  atual é menor do que a de 16 amostras antes (conclusão 4).
+- **A vista global aparece toda em cima.** É o *max-pooling* da secção 5.4: a
+  figura mostra o máximo de cada 1 000 amostras. O piso real lê-se na tabela e no
+  `results/w1_window_stats.csv`.
+- **O `Throttle` a 200 kS/s.** Foi o primeiro problema encontrado (secção 4): o
+  flowgraph corria a 1 % da taxa e a janela temporal do gráfico não era a da
+  captura. Tem de estar a `samp_rate`.
+- **A validação NumPy vs GNU Radio aparece desfasada.** As somas móveis são
+  filtros causais e o `File Sink` grava a sequência tal como sai do `Divide`; por
+  isso o script procura o desfasamento em ±64 amostras antes de calcular o erro,
+  em vez de assumir zero (nesta captura deu 0).
+- **Só aparece 1 s de captura.** O `--max-samples` vale 20 M por omissão (1 s a 20
+  MSPS, 160 MB em memória). Aumentar exige RAM; para a estatística de patamares,
+  1 s já chega.
+- **O patamar dura mais do que o STS + LTS.** Continua em aberto — as hipóteses
+  estão na secção 6.
+
+## 8. Checklist da Semana 1 (guia)
 
 - [x] Parâmetros do 802.11a
 - [x] Blocos de autocorrelação e potência identificados
 - [x] Gráfico equivalente à Fig. 2
 - [x] Efeito de `N_win` explorado
 - [x] Tags da secção 2.1 (confirmar no código)
+- [ ] Repetir com uma captura própria (ADALM-PLUTO) e comparar o piso de ruído e o
+      número de tramas — ver [Pluto](Pluto.md#semana-1)
 
-## 8. Ficheiros
+## 9. Ficheiros
 
 - Script: `scripts/plot_autocorr.py`
 - Flowgraph: `flowgraphs/projeto.grc`, `flowgraphs/projeto.py`
 - Figuras e estatísticas: `results/w1_*.png`, `results/w1_window_stats.csv`
-
-## 9. Flowgraph da semana
-
-[`flowgraphs/w01_correlacao.grc`](../../flowgraphs/w01_correlacao.grc) — abre no GNU
-Radio Companion e corre com **F6**. Não precisa de USRP nem da captura: gera as
-tramas 802.11a, passa-as pelo `channel_model` e é a saída do canal que alimenta o
-correlacionador (`delay 16` → `conjugate` → `multiply` → `moving_average`).
-
-- **A variar:** `window_size` (16, 32, 64, 128) no painel *Variables*. É lido no
-  construtor do bloco, por isso muda o valor e volta a correr com F6.
-- **O que é suposto ver:** no sink `c[n]`, um patamar perto de 0,9 durante a STF e
-  ~0 no silêncio; no sink `P[n]`, a potência a subir durante a trama. Janela
-  pequena: patamar ruidoso e curto, com picos no silêncio. Janela grande: patamar
-  mais estável, mas a subida atrasa. Com 192 (mais que as 160 amostras da STF)
-  deixa de haver patamar nítido.
-- Se mudares o atraso de 16 para 32 não aparece patamar nenhum: a STF só se repete
-  a cada 16 amostras (0,8 µs a 20 MHz).
-
-É o equivalente em GNU Radio da secção 5.3: o mesmo varrimento de `N_win`, agora
-com o bloco a correr. Lista completa em [Flowgraphs](Flowgraphs.md).
-
-Para repetir isto com uma captura tua, feita com o ADALM-PLUTO, ver
-[Capturas com o ADALM-PLUTO](Pluto.md#semana-1).
+- Capturas próprias: `scripts/pluto_capture.py` e [Pluto](Pluto.md#semana-1)

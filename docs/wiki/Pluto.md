@@ -12,8 +12,7 @@ O que já existe no repositório e é usado aqui:
 |---|---|
 | [`scripts/pluto_capture.py`](../../scripts/pluto_capture.py) | grava a captura em `complex64` a 20 MSPS, diagnostica-a e (opcional) transmite as nossas tramas em loopback |
 | [`scripts/plot_autocorr.py`](../../scripts/plot_autocorr.py) | Semana 1 e 2 sobre uma captura real: `c[n]`, patamares, varrimento de `N_win` e do limiar |
-| [`flowgraphs/projeto.grc`](../../flowgraphs/projeto.grc) | a cadeia completa do módulo sobre uma captura (Tag Debug + `.pcap`) |
-| [`flowgraphs/w01…w07`](../../flowgraphs/) | as mesmas experiências mas com tramas sintéticas (não precisam de captura) |
+| [`flowgraphs/projeto.grc`](../../flowgraphs/projeto.grc) | a cadeia completa do módulo sobre uma captura (Tag Debug + tramas no socket) |
 
 ## 1. O que o Pluto permite — e o que não permite
 
