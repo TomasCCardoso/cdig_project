@@ -92,7 +92,7 @@ float32), um ficheiro por captura**, como o `File Sink` do GNU Radio escreve:
 
 | Quem lê | O que espera |
 |---|---|
-| `plot_autocorr.py --samples` | `complex64`, 20 MSPS, qualquer duração |
+| `plot_autocorr.py --samples` | `complex64`, 20 MSPS, qualquer duração; aceita um ficheiro, vários, uma pasta ou um padrão (`'captures/…_b*.bin'`) |
 | `projeto.grc` → `File Source` | `complex64`, 20 MSPS (muda o caminho do bloco) |
 | `wifi_sim.py` | não lê ficheiros: gera as tramas ele próprio |
 
@@ -280,6 +280,26 @@ patamar. Nesse caso: capturas mais curtas (`--samples 20000`) e mais repetiçõe
 Antes de gastar tempo com a cadeia completa, faz sempre o teste da Semana 1 —
 se `c[n]` não mostrar patamar, o resto não vai funcionar.
 
+### 7.1 Ler um lote de uma vez
+
+Com `--repeat` ficas com `_b0`, `_b1`, … e não com um ficheiro só (o nome base
+nunca é escrito). O `--samples` do `plot_autocorr.py` aceita o padrão, e o
+script lê os ficheiros por ordem e concatena-os até `--max-samples` (20 M de
+amostras = 1 s por omissão):
+
+```bash
+python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin' \
+    --out results/pluto
+```
+
+As aspas deixam o padrão chegar ao script (que o expande por ordem); sem aspas o
+shell trata disso. Com 10 capturas de 2,4 M amostras são 24 M, por isso o
+`--max-samples` por omissão lê as oito primeiras — para ver todas, `--max-samples 0`
+(ou analisa cada ficheiro à parte, como no passo 4 do procedimento B).
+
+As descontinuidades entre lotes não estragam a estatística: no pior caso uma
+janela de `N_win` = 48 amostras atravessa a fronteira entre dois ficheiros.
+
 ## 8. Semana a semana
 
 | Semana | O que gravar | Comando | Consome | O que é suposto ver |
@@ -405,6 +425,7 @@ constelação mais densa continua a descodificar — é o oposto do teste de SNR
 | Sinal muito fraco no loopback | atenuador a mais ou cabo mal ligado | `--gain 60`, confirma TX/RX nas portas certas |
 | Nada aparece no ar | antena errada (as da caixa não são de 5 GHz) | antena Wi-Fi de 5 GHz, ou muda para 2,4 GHz com antena de 2,4 |
 | `c[n]` com patamar mas nada descodifica | amostras perdidas a meio da captura | capturas de 1–2 ms, `--repeat` |
+| `nenhum ficheiro corresponde a '…'` | o caminho ou o padrão não existe; com `--repeat` o ficheiro é `_b0`, não o nome base | `ls captures/`; usa `--samples 'captures/pluto_2437MHz_20msps_b*.bin'` |
 | `.pcap` vazio | nenhuma trama passou o FCS (CFO, relógio ou taxa não suportada) | começa pelo loopback; confirma `encoding` |
 | O Pluto reinicia ao transmitir | consumo/USB fraco | hub alimentado; `--tx-gain -30` |
 | TX e RX no mesmo LO: pico em DC | fuga do oscilador local | normal; a subportadora DC não é usada no 802.11a |
@@ -416,11 +437,20 @@ redes vizinhas.
 
 ## 10. Limitações
 
-- **Nada disto foi corrido com hardware**: o `pluto_capture.py` foi testado até
-  onde é possível sem Pluto — conversão `cs16`→`complex64` (com uma captura
-  sintética de 3 tramas, em que o `plot_autocorr.py` encontrou os patamares) e
-  construção do buffer de loopback (PSDU de 100 B, FCS `9b70d4f8`, período de
-  1,16 ms). A primeira execução a sério é na tua bancada.
+- **O que já correu com hardware:** o `pluto_capture.py` gravou 10 capturas por
+  USB (`usb:1.6.5`, 2,437 GHz, 20 MSPS, ganho 40 dB, 2,4 M amostras = 120 ms
+  cada). Com ganho 40 dB, 4 das 10 saturaram o ADC (0,08–0,17 % das amostras) e
+  as outras ficaram limpas; o `rms` andou entre 0,016 e 0,060 e o `DC` entre
+  −77 e −101 dBc. Ou seja: o caminho USB a 20 MSPS escreve ficheiros
+  utilizáveis, e para captar do ar convém baixar o ganho para ~30 dB antes de
+  olhar para o `c[n]`. O loopback com as nossas tramas (TX→atenuador→RX) ainda
+  não foi gravado — é o que dá bytes conhecidos (FCS verificável).
+- **O que continua por correr:** o `plot_autocorr.py` sobre essas capturas, todo
+  o `pluto_rx.grc` (só validado estruturalmente com `scripts/check_grc.py`, sem
+  GNU Radio nesta bancada) e a cadeia do `projeto.grc` com amostras do Pluto.
+  A conversão `cs16`→`complex64` e o buffer de loopback foram testados com
+  dados sintéticos (três tramas: o `plot_autocorr.py` encontrou os patamares;
+  PSDU de 100 B, FCS `9b70d4f8`, período de 1,16 ms).
 - **USB 2.0**: 20 MSPS contínuo não é possível sem perdas. As capturas são
   janelas de 1–2 ms; para uma trama longa (1500 B ≈ 2,4 ms) pode ser preciso
   apanhá-la em duas tentativas.
