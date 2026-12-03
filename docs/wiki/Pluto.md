@@ -141,6 +141,9 @@ um router antigo).
    python3 scripts/pluto_capture.py --tx-loopback --loopback digital --repeat 2
    ```
 
+   Grava `captures/pluto_2437MHz_20msps_loopdigital_b0.bin` (o nome inclui o modo:
+   um loopback não toca nas capturas do ar).
+
 1. **Liga o hardware**: `TX` → cabo SMA → atenuador de 30 dB → `RX`. Sem
    atenuador, não ligues: o TX pode chegar a +7 dBm e o RX não gosta.
 2. **Grava** (o script transmite em cíclico e recebe ao mesmo tempo):
@@ -152,19 +155,23 @@ um router antigo).
    Saída esperada (os números variam):
 
    ```
-   RX: 2.4370 GHz, 20 MSps, bw 20 MHz, ganho 40 dB, buffer 40000 amostras
+      RX: 2.4370 GHz, 20 MSps, bw 20 MHz, ganho 30 dB, buffer 40000 amostras
    TX: BPSK_1_2, PSDU 100 B, FCS 9b70d4f8, periodo 23200 amostras (1.16 ms), CFO +0.0 kHz
        (loopback: TX→atenuador→RX; nunca ligues os dois sem atenuador)
    [b0] 40000 amostras (2.00 ms @ 20 Msps)
-     pico=0.4xx  rms=0.0xx  saturado=0.00%  DC=... 
+     pico=0.4xx  rms=0.0xx  saturado=0.00%  DC=...
      |x| médio: primeiro décimo=...  último décimo=...
-     -> captures/pluto_2437MHz_20msps_b0.bin  (0.32 MB, complex64)
+     -> captures/pluto_2437MHz_20msps_loop_b0.bin  (0.32 MB, complex64)
    ```
+
+   O `_loop` no nome não é decorativo: o modo de loopback faz parte do nome por
+   omissão (`_loop` com cabo, `_loopdigital` com o loopback interno), para que um
+   loopback nunca grave por cima das capturas do ar (`pluto_2437MHz_20msps_b0.bin`).
 
 3. **Confirma que a trama está lá**:
 
    ```bash
-   python3 scripts/plot_autocorr.py --samples captures/pluto_2437MHz_20msps_b0.bin \
+   python3 scripts/plot_autocorr.py --samples captures/pluto_2437MHz_20msps_loop_b0.bin \
        --out results/pluto
    ```
 
@@ -305,7 +312,7 @@ janela de `N_win` = 48 amostras atravessa a fronteira entre dois ficheiros.
 | Semana | O que gravar | Comando | Consome | O que é suposto ver |
 |---|---|---|---|---|
 | 1 | loopback 100 B, 2 ms, 5 repetições | `--tx-loopback --repeat 5` | `plot_autocorr.py` | patamar ~0,9 por trama, piso baixo |
-| 2 | loopback com silêncio maior | `--tx-loopback --gap-ms 5 --repeat 5` | `plot_autocorr.py --threshold` | o nº de patamares cai com o limiar; 0,5 inventa, 0,95 perde |
+| 2 | loopback com silêncio maior | `--tx-loopback --gap-ms 5 --repeat 5` | `plot_autocorr.py --tags` | o nº de tags cai com o limiar; 0,5 inventa, 0,95 perde |
 | 3 | loopback com CFO imposto | `--tx-loopback --tx-freq 2.43703e9` | `projeto.grc` (`Tag Debug`) | estimativa ≈ +30 kHz |
 | 4 | AP real (o loopback não tem erro de relógio) | procedimento B | `projeto.grc` + `c[n]` | a fase deriva ao longo da trama; o `.pcap` só tem as curtas |
 | 5 | loopback com CFO residual | `--tx-loopback --tx-freq 2.43704e9` | `projeto.grc` (`const_sink`) | a constelação de entrada roda, a de saída não |
@@ -327,7 +334,10 @@ janela pequena ruidosa, janela grande com subida lenta.
 
 O `plot_autocorr.py` aceita `--threshold` e `--min-plateau`: é o mesmo varrimento
 da [Semana 2](Week-02.md#4-efeito-da-variação-dos-limiares-de-deteção), agora
-sobre amostras do Pluto em vez do modelo.
+sobre amostras do Pluto em vez do modelo. Com `--tags` deixa de contar patamares
+e passa a contar os **tags** que o Sync Short produziria, com os estados
+SEARCH/COPY de `sync_short.cc` (`min_plateau`, `MIN_GAP` = 480, `MAX_SAMPLES` =
+43 200) — é a métrica com que a wiki mede acertos e espúrias.
 
 ```bash
 for t in 0.5 0.8 0.95; do
@@ -335,13 +345,19 @@ for t in 0.5 0.8 0.95; do
     python3 scripts/pluto_capture.py --tx-loopback --gap-ms 5 --repeat 1 \
         -o captures/pluto_loop.bin >/dev/null
     python3 scripts/plot_autocorr.py --samples captures/pluto_loop.bin \
-        --threshold $t --out /tmp/pluto_t$t | grep -E "n_plateaus|noise_"
+        --threshold $t --min-plateau 2 --tags --out /tmp/pluto_t$t \
+        | grep -E "n_plateaus|tags em|intervalo"
 done
 ```
 
-Com silêncio de 5 ms há muito ruído para o limiar baixo inventar patamares — é
+Com silêncio de 5 ms há muito ruído para o limiar baixo inventar tags — é
 exatamente o falso positivo que a página mede em simulação. E o `Tag Debug` no
-`projeto.grc` mostra as deteções do bloco real.
+`projeto.grc` mostra as deteções do bloco real (o `--tags` replica-o sobre a
+captura, sem GNU Radio).
+
+Numa captura do ar não se sabe onde estão as tramas, por isso o `--tags` dá só a
+contagem: é útil para comparar limiares (o mesmo sinal, o mesmo número de
+amostras) e para ver se o limiar 0,8 está a fragmentar.
 
 ### Semana 3
 

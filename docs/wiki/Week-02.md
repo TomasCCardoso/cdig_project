@@ -98,6 +98,27 @@ indica o início da janela de 240 amostras onde o `Sync Long` vai procurar o par
 picos. Um erro de 40 amostras a 4 dB é recuperável (a janela é maior do que isso),
 mas mostra que o alinhamento fino não pode vir daqui.
 
+### 4.1 O mesmo varrimento numa captura real
+
+O `scripts/plot_autocorr.py --tags` conta os tags do bloco sobre o `c[n]` de uma
+captura, sem GNU Radio: replica os estados SEARCH/COPY (`min_plateau`,
+`MIN_GAP` = 480, `MAX_SAMPLES` = 43 200) e usa o `--threshold` pedido.
+
+```bash
+python3 scripts/plot_autocorr.py \
+    --samples 'captures/pluto_2437MHz_20msps_b*.bin' \
+    --threshold 0.8 --min-plateau 2 --tags --max-samples 4000000
+```
+
+Numa captura do ar só se conta o total de tags: não se sabe onde estão as tramas,
+logo não há acertos nem espúrias para separar, e a comparação válida é entre
+limiares sobre as mesmas amostras. Num loopback com as nossas tramas o período é
+conhecido (1,16 ms) e o resultado é diretamente comparável com as tabelas acima.
+
+Cuidado com um detalhe: no `--tags` o `--min-plateau` tem o sentido do bloco (2 →
+tag na 3ª amostra consecutiva acima do limiar); no varrimento de patamares da
+Semana 1 o mesmo argumento conta patamares de pelo menos N amostras.
+
 ## 5. Limitações do método e demonstração de um caso de falha
 
 - **Deteções falsas.** O bloco procura repetição a uma distância de 16 amostras. Outros sinais periódicos podem apresentar autocorrelação elevada e satisfazer o mesmo critério do preâmbulo Wi-Fi.
@@ -185,6 +206,7 @@ portanto, necessário mas não suficiente: quem valida a trama é o `Sync Long`.
 ## 8. Ficheiros
 
 - Script: `scripts/w02_sync_short.py`
+- Captura real (secção 4.1): `scripts/plot_autocorr.py --tags`
 - Figuras e dados: `results/w2_thresholds.{png,csv}`, `results/w2_false_alarm.{png,csv}`
 - Código do módulo citado: `lib/sync_short.cc` (linhas 25-26, 74-90, 99-125, 143-146)
 
