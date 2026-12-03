@@ -291,9 +291,10 @@ def main(argv: list[str]) -> int:
             label = f"b{k}" if args.repeat > 1 else ""
             describe(x, label)
             if args.repeat > 1:
-                save(x, out.with_name(f"{out.stem}_b{k}{out.suffix}"))
+                f = out.with_name(f"{out.stem}_b{k}{out.suffix}")
             else:
-                save(x, out)
+                f = out
+            save(x, f)
     finally:
         if args.tx_loopback:
             try:
@@ -306,8 +307,11 @@ def main(argv: list[str]) -> int:
               f"({meta['n_frame'] / args.rate * 1e3:.3f} ms) por período, "
               f"precedida da STF (patamar de c[n] ~0,9).")
         print(f"PSDU esperado: LENGTH={meta['psdu_len']} B, FCS={meta['fcs']}.")
-    print("\nA seguir: python3 scripts/plot_autocorr.py --samples "
-          f"{out} --out results/pluto")
+    # o nome tem de ser o dos ficheiros que existem: com --repeat o ficheiro é
+    # `_b0`, `_b1`, ... e o padrão é o que o shell (ou o script) expande
+    pattern = out.with_name(f"{out.stem}_b*{out.suffix}") if args.repeat > 1 else out
+    print(f"\nA seguir: python3 scripts/plot_autocorr.py --samples '{pattern}' "
+          "--out results/pluto")
     return 0
 
 

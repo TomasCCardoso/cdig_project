@@ -15,11 +15,17 @@ e permite:
 
 Exemplos:
   python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin
+  python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin'
   python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin \
       --gr-output results/c_gr.bin --windows 8 16 32 48 96 192
+
+O `--samples` aceita um ficheiro, vários, uma pasta ou um padrão (`*`, `?`): os
+ficheiros são lidos por ordem e concatenados até `--max-samples`.
 """
 import argparse
 import csv
+import glob
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -152,19 +158,56 @@ def fig_validation(c_np, c_gr, start, length, out):
     return best_lag, best_err
 
 
+def expand_samples(patterns):
+    """Expande pastas e padrões (`*`, `?`) numa lista ordenada de ficheiros."""
+    paths = []
+    for p in patterns:
+        if Path(p).is_dir():
+            found = sorted(Path(p).glob("*.bin"))
+        else:
+            found = sorted(Path(g) for g in glob.glob(p))
+        if not found:
+            sys.exit(f"erro: nenhum ficheiro corresponde a {p!r}\n"
+                     "       passa um ficheiro (captures/pluto_..._b0.bin), uma pasta ou\n"
+                     "       um padrão entre aspas ('captures/pluto_..._b*.bin')")
+        paths += found
+    return paths
+
+
+def load_samples(paths, max_samples):
+    """Lê os ficheiros por ordem e concatena até max_samples amostras (0 = tudo)."""
+    parts, left = [], max_samples or None
+    for f in paths:
+        if left is not None and left <= 0:
+            break
+        x = np.fromfile(f, dtype=np.complex64, count=-1 if left is None else left)
+        if x.size == 0:
+            print(f"aviso: {f} não tem amostras")
+            continue
+        parts.append(x)
+        if left is not None:
+            left -= x.size
+    if not parts:
+        return np.empty(0, dtype=np.complex64)
+    return parts[0] if len(parts) == 1 else np.concatenate(parts)
+
+
 # --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--samples", required=True, help="ficheiro de amostras complexas (complex64, formato GNU Radio)")
+    ap.add_argument("--samples", required=True, nargs="+",
+                    help="amostra(s) complex64 (formato GNU Radio): um ficheiro, vários, "
+                         "uma pasta ou um padrão, p.ex. 'captures/pluto_*_b*.bin'")
+    ap.add_argument("--max-samples", type=int, default=20_000_000,
+                    help="nº máx. de amostras lidas, somando todos os ficheiros "
+                         "(default 20M = 1 s; 0 = todas, precisa de muita RAM)")
     ap.add_argument("--gr-output", help="saída float32 do File Sink ligado ao Divide (validação)")
     ap.add_argument("--n-win", type=int, default=48, help="janela principal (default 48)")
     ap.add_argument("--windows", type=int, nargs="+", default=[8, 16, 32, 48, 96, 192])
     ap.add_argument("--threshold", type=float, default=0.8)
     ap.add_argument("--min-plateau", type=int, default=3, help="amostras consecutivas acima do threshold")
-    ap.add_argument("--max-samples", type=int, default=20_000_000,
-                    help="nº máx. de amostras lidas (default 20M = 1 s; 0 = todas, precisa de muita RAM)")
     ap.add_argument("--zoom-length", type=int, default=600)
     ap.add_argument("--out", default="results", help="pasta de saída")
     args = ap.parse_args()
@@ -172,7 +215,12 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    s = np.fromfile(args.samples, dtype=np.complex64, count=args.max_samples or -1)
+    paths = expand_samples(args.samples)
+    s = load_samples(paths, args.max_samples)
+    if s.size == 0:
+        sys.exit("erro: nenhuma amostra lida")
+    if len(paths) > 1:
+        print(f"{len(paths)} ficheiros ({paths[0].name} … {paths[-1].name})")
     print(f"{len(s)} amostras lidas ({len(s) / FS * 1e3:.2f} ms @ 20 Msps)")
 
     a, p, c = autocorr_coeff(s, args.n_win)
