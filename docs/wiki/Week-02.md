@@ -25,6 +25,8 @@ Com estes valores, a deteção em `SEARCH` ocorre na **terceira amostra consecut
 
 Script: `scripts/w02_sync_short.py` (modelo de `scripts/wifi_sim.py`).
 Saídas: `results/w2_thresholds.csv`, `results/w2_thresholds.png`.
+Reproduzido em 2026-12-03: o CSV regenerado dá exatamente os números das duas
+tabelas abaixo.
 
 O modelo `wifi_sim.sync_short` implementa apenas o estado `SEARCH`. Para esta
 experiência replica-se também o `COPY` (`sync_short.cc:25-26`): uma trama nova só
@@ -74,10 +76,10 @@ O que estes números mostram:
 - **As espúrias crescem com a SNR para limiares baixos** (0,5–0,6 passam de 0 a
   4–8 dB para 3,5–6 a 20 dB): com menos ruído, os picos de fim de trama deixam de
   ser mascarados. É o preço de baixar o limiar para ganhar deteções a baixa SNR.
-- **`min_plateau` quase não muda nada.** A 8 dB e threshold 0,3, subir de 1 para
-  3 reduz as espúrias de 37,5 para 26,5 sem perder deteções; nos restantes pontos
-  as três curvas coincidem. A sua função é filtrar picos isolados, não resolver
-  o compromisso do limiar.
+- **`min_plateau` muda pouco.** A 12 dB e threshold 0,3, subir de 1 para 3 reduz
+  as espúrias de 37,75 para 26,50 sem perder deteções; nos restantes pontos as
+  três curvas coincidem. A sua função é filtrar picos isolados, não resolver o
+  compromisso do limiar.
 - **A posição da tag depende do limiar.** Como `c[n]` sobe ao longo de ~60
   amostras, o índice detetado desloca-se: +25 amostras com 0,3, +33 com 0,5, +57
   com 0,8 e +61 com 0,95 (medido numa trama limpa). As 3 amostras do patamar e as
@@ -100,24 +102,60 @@ mas mostra que o alinhamento fino não pode vir daqui.
 
 ### 4.1 O mesmo varrimento numa captura real
 
-O `scripts/plot_autocorr.py --tags` conta os tags do bloco sobre o `c[n]` de uma
-captura, sem GNU Radio: replica os estados SEARCH/COPY (`min_plateau`,
-`MIN_GAP` = 480, `MAX_SAMPLES` = 43 200) e usa o `--threshold` pedido.
+**Medido em 2026-12-03**, sobre os primeiros 4 M de amostras (200 ms: o lote `b0`
+inteiro e 1,6 M do `b1`) dos 10 lotes do Pluto em 2,437 GHz com ganho 40 dB:
 
 ```bash
 python3 scripts/plot_autocorr.py \
     --samples 'captures/pluto_2437MHz_20msps_b*.bin' \
+    --threshold T --min-plateau MP --max-samples 4000000 --out /tmp/w2_T_MP
+```
+
+| `threshold` | patamares (mp=2) | patamares (mp=3) | `c` médio nos patamares | piso | máximo fora |
+|---:|---:|---:|---:|---:|---:|
+| 0,3 | 29 671 | 25 846 | 0,55 | 0,15 | 0,44 |
+| 0,5 | 16 430 | 14 883 | 0,70 | 0,20 | 0,58 |
+| 0,8 | 5 500 | 5 025 | 0,89 | 0,26 | 0,97 |
+| 0,95 | 1 472 | 1 251 | 1,01 | 0,28 | 1,32 |
+
+O que estes números mostram:
+
+- **O limiar corta a contagem, mas a partir de um piso muito mais alto do que no
+  modelo.** Com 0,8 são 5 500 patamares em 200 ms, um a cada 36 µs; a essa taxa a
+  maioria não pode ser início de trama (um canal 6 ocupado tem da ordem de uma
+  trama por milissegundo). O piso de 0,26 medido na Semana 1 explica-o: o limiar
+  fica 2,6 σ acima do ruído, e o ruído entra como patamar.
+- **Descer o limiar multiplica a contagem por 5,4** (0,3 contra 0,8), menos do que
+  o fator ≈12 da simulação a 20 dB. São sinais diferentes: aqui há ruído de ADC,
+  saturação e várias redes em 2,4 GHz.
+- **`min_plateau` vale pouco**, como no modelo: de 2 para 3 a contagem cai 9–15 %
+  nos quatro limiares.
+- **`c[n]` passa de 1 em dados reais**: a 0,95 o máximo fora dos patamares é 1,32
+  e o `c` médio nos patamares é 1,01. É a conclusão 4 da Semana 1 a acontecer
+  numa captura do Pluto, não só no modelo.
+- **A coluna "piso" não é comparável entre limiares.** É a média das amostras
+  fora dos patamares, e o conjunto muda com o limiar: quando ele sobe, a cauda
+  alta de `c[n]` passa a contar como piso. Entre linhas comparam-se as
+  contagens, sempre sobre as mesmas 200 ms.
+
+**Ainda sem contagem de tags.** Este varrimento mediu patamares, não tags do
+bloco. Para a contagem comparável com as tabelas acima, o `plot_autocorr.py
+--tags` replica os estados SEARCH/COPY (`min_plateau`, `MIN_GAP` = 480,
+`MAX_SAMPLES` = 43 200) sobre o mesmo `c[n]`:
+
+```bash
+python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin' \
     --threshold 0.8 --min-plateau 2 --tags --max-samples 4000000
 ```
 
-Numa captura do ar só se conta o total de tags: não se sabe onde estão as tramas,
-logo não há acertos nem espúrias para separar, e a comparação válida é entre
-limiares sobre as mesmas amostras. Num loopback com as nossas tramas o período é
-conhecido (1,16 ms) e o resultado é diretamente comparável com as tabelas acima.
+Numa captura do ar conta-se só o total de tags: não se sabe onde estão as tramas,
+logo não há acertos nem espúrias para separar. Num loopback com as nossas tramas
+o período é conhecido (1,16 ms) e o resultado é diretamente comparável com as
+tabelas acima — é o passo que falta.
 
 Cuidado com um detalhe: no `--tags` o `--min-plateau` tem o sentido do bloco (2 →
-tag na 3ª amostra consecutiva acima do limiar); no varrimento de patamares da
-Semana 1 o mesmo argumento conta patamares de pelo menos N amostras.
+tag na 3ª amostra consecutiva acima do limiar); no varrimento de patamares o
+mesmo argumento conta patamares de pelo menos N amostras.
 
 ## 5. Limitações do método e demonstração de um caso de falha
 
@@ -180,6 +218,13 @@ interferente periódico de 16 amostras produz `c[n] ≈ 1` e 13 tags em 6 000
 amostras, e que o fim abrupto de um burst leva `c[n]` a 9,4×10⁴. O critério é,
 portanto, necessário mas não suficiente: quem valida a trama é o `Sync Long`.
 
+Na captura do Pluto (secção 4.1) o limiar mostra o mesmo compromisso
+qualitativo — 29 671 patamares a 0,3 contra 5 500 a 0,8 em 200 ms — mas a
+contagem é dominada pela fragmentação e por um piso de ruído alto, e `c[n] > 1`
+apareceu em dados reais (máximo 1,32 fora dos patamares a 0,95). Sem posições
+verdadeiras das tramas numa captura do ar, só o loopback permite separar
+acertos de espúrias.
+
 ### Pontos em aberto (para a Semana 3)
 
 - **Estimativa do desvio de frequência.** O Sync Short guarda em `wifi_start` a rotação estimada em radianos por amostra. Se introduzirmos um desvio de frequência conhecido na mesma captura, de quanto muda essa estimativa? Comparar a tag da mesma trama antes e depois de introduzir o desvio, convertendo a diferença para hertz com `Fs/(2π)`.
@@ -215,4 +260,7 @@ portanto, necessário mas não suficiente: quem valida a trama é o `Sync Long`.
 - [x] Explicar `threshold` e `min_plateau` no código.
 - [x] Varrer os limiares e medir deteções e falsos positivos.
 - [x] Demonstrar um caso de falha (interferente periódico e fim de burst).
-- [ ] Repetir na captura real e comparar o número de tags do bloco (`Tag Debug`).
+- [x] Varrer o limiar sobre a captura do Pluto, 200 ms (secção 4.1) — patamares.
+- [ ] Contar os tags sobre a captura real (`plot_autocorr.py --tags`) e no loopback,
+      onde se conhecem as tramas: comparar acertos e espúrias com as tabelas (§4).
+- [ ] Comparar o número de tags com o `Tag Debug` do bloco (`projeto.grc`).

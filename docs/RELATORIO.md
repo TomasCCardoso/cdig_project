@@ -212,8 +212,8 @@ Varrimento com 6 tramas de 100 bytes e 4 realizações de ruído por ponto
 
 ![Dois sinais que não são preâmbulos e passam o critério](../results/w2_false_alarm.png)
 
-(valores = tramas detetadas de 6; espúrias por 6 tramas: ~30–33 com 0,3; 2,75–7,75
-com 0,4; 0–6 com 0,5–0,6, a subir com a SNR; 0–2,5 com 0,7–0,9).
+(valores = tramas detetadas de 6; espúrias por 6 tramas: 25–38 com 0,3; 2–8,5
+com 0,4; 0–6 com 0,5–0,6, a subir com a SNR; 0–2,75 com 0,7–0,9).
 
 - **0,8, o valor do flowgraph, é uma boa escolha:** 6/6 até 6 dB e 2,5/6 a 4 dB,
   com deteções espúrias abaixo de uma por trama (2,5 em 6 tramas a 20 dB, dos
@@ -221,14 +221,19 @@ com 0,4; 0–6 com 0,5–0,6, a subir com a SNR; 0–2,5 com 0,7–0,9).
 - Baixar para 0,3 não ganha tramas e multiplica as tags (fragmentação: `c[n]`
   fica acima do limiar depois do STF e o `COPY` só exige `MIN_GAP = 480`
   amostras). Subir para 0,9–0,95 perde tramas a baixa SNR.
-- `min_plateau` quase não muda nada (a 8 dB e 0,3: 37,5 → 26,5 espúrias de 1 para
-  3), porque a sua função é filtrar picos isolados.
+- `min_plateau` muda pouco (a 12 dB e 0,3: 37,75 → 26,50 espúrias de 1 para 3),
+  porque a sua função é filtrar picos isolados, não resolver o limiar.
 - A posição da tag desloca-se com o limiar (+25 amostras com 0,3, +57 com 0,8,
   +61 com 0,95) e tem jitter de até ~58 amostras a 4 dB.
 - **Falha demonstrada:** um interferente periódico de 16 amostras (que não é um
   preâmbulo) produz `c[n] ≈ 1` e 13 tags em 6 000 amostras; o fim abrupto de um
   burst de ruído leva `c[n]` a 9,4×10⁴ e gera uma tag onde não há trama. O
   critério é necessário mas não suficiente — quem valida é o `Sync Long`.
+- **Na captura do Pluto** (200 ms, 2,4 GHz, ganho 40 dB) o mesmo varrimento dá
+  29 671 patamares a 0,3, 16 430 a 0,5, 5 500 a 0,8 e 1 472 a 0,95, com
+  `min_plateau` = 2; `c[n]` passa de 1 fora dos patamares (1,32 a 0,95). A
+  contagem é dominada pela fragmentação e pelo piso de 0,26 — os detalhes estão
+  em [Semana 2](wiki/Week-02.md).
 
 ### 5.3 Semana 3 — Sync Long e CFO
 
