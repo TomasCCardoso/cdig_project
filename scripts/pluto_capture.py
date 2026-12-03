@@ -186,7 +186,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--repeat", type=int, default=1,
                     help="nº de capturas seguidas (ficheiros _b0, _b1, ...)")
     ap.add_argument("-o", "--output", default=None,
-                    help="ficheiro de saída (default captures/pluto_<freq>MHz_<rate>msps.bin)")
+                    help="ficheiro de saída (default captures/pluto_<freq>MHz_<rate>msps"
+                         "[_loop|_loopdigital|_looprf].bin: o modo de loopback faz parte "
+                         "do nome, para não gravar por cima das capturas do ar)")
     ap.add_argument("--tx-loopback", action="store_true",
                     help="transmite as nossas tramas 802.11a em cíclico e recebe-as")
     ap.add_argument("--loopback", choices=("none", "digital", "rf"), default="none",
@@ -281,8 +283,14 @@ def main(argv: list[str]) -> int:
               f"CFO {((args.tx_freq or args.freq) - args.freq) / 1e3:+.1f} kHz")
         print("    (loopback: TX→atenuador→RX; nunca ligues os dois sem atenuador)")
 
+    # O modo de loopback faz parte do nome: sem isto, um loopback na mesma
+    # frequência/taxa gravava `pluto_2437MHz_20msps_b0.bin`, ... e apagava as
+    # capturas do ar (mesmo nome, mesmos índices).
+    tag = ""
+    if args.tx_loopback:
+        tag = "_loop" + ("" if args.loopback == "none" else args.loopback)
     out = Path(args.output or
-               f"captures/pluto_{args.freq / 1e6:.0f}MHz_{args.rate / 1e6:g}msps.bin")
+               f"captures/pluto_{args.freq / 1e6:.0f}MHz_{args.rate / 1e6:g}msps{tag}.bin")
 
     # --- captura ------------------------------------------------------------
     try:

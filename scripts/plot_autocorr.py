@@ -18,9 +18,16 @@ Exemplos:
   python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin'
   python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin \
       --gr-output results/c_gr.bin --windows 8 16 32 48 96 192
+  python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin' \
+      --threshold 0.8 --min-plateau 2 --tags
 
 O `--samples` aceita um ficheiro, vários, uma pasta ou um padrão (`*`, `?`): os
 ficheiros são lidos por ordem e concatenados até `--max-samples`.
+
+Com `--tags`, além dos patamares conta os *tags* que o Sync Short produziria,
+replicando os estados SEARCH/COPY de `sync_short.cc` (a mesma lógica de
+`scripts/w02_sync_short.py:detect`): é a métrica da Semana 2, comparável com a
+das tabelas da wiki.
 """
 import argparse
 import csv
@@ -35,6 +42,8 @@ import numpy as np
 
 LAG = 16          # período do preâmbulo curto (amostras)
 FS = 20e6         # taxa de amostragem (Hz)
+MIN_GAP = 480     # sync_short.cc:25   - amostras a copiar antes de aceitar outra trama
+MAX_COPY = 540 * 80  # sync_short.cc:26 - amostras em COPY até voltar a SEARCH
 
 
 # --------------------------------------------------------------------------- #
@@ -57,6 +66,40 @@ def autocorr_coeff(s, n_win, lag=LAG):
     p = moving_sum(np.abs(s) ** 2, n_win).real
     c = a / np.maximum(p, 1e-20)
     return a, p, c
+
+
+def detect_tags(c, threshold, min_plateau, min_gap=MIN_GAP, max_copy=MAX_COPY):
+    """Réplica dos estados SEARCH/COPY de `sync_short.cc` sobre c[n] já calculado.
+
+    SEARCH: `c[n] > threshold` conta; são precisas `min_plateau` amostras
+    consecutivas e a amostra seguinte insere a tag `wifi_start` (com o valor 2 do
+    flowgraph, a tag sai na 3ª amostra acima do limiar). COPY: o bloco continua
+    a procurar, mas só aceita outra trama depois de `min_gap` amostras, e volta a
+    SEARCH ao fim de `max_copy`.
+
+    Sem as posições verdadeiras das tramas (captura do ar) só se podem contar os
+    tags; numa captura de loopback sabe-se onde estão e dá para separar acertos
+    de espúrias, como em `scripts/w02_sync_short.py`.
+    """
+    tags = []
+    state, plateau, copied = "SEARCH", 0, 0
+    for i in range(len(c)):
+        if c[i] > threshold:
+            if plateau < min_plateau:
+                plateau += 1
+            elif state == "SEARCH":
+                tags.append(i)
+                state, copied, plateau = "COPY", 0, 0
+            elif copied > min_gap:
+                tags.append(i)
+                copied, plateau = 0, 0
+        else:
+            plateau = 0
+        if state == "COPY":
+            copied += 1
+            if copied >= max_copy:
+                state, plateau, copied = "SEARCH", 0, 0
+    return tags
 
 
 def find_plateaus(c, thr, min_len):
@@ -207,7 +250,16 @@ def main():
     ap.add_argument("--n-win", type=int, default=48, help="janela principal (default 48)")
     ap.add_argument("--windows", type=int, nargs="+", default=[8, 16, 32, 48, 96, 192])
     ap.add_argument("--threshold", type=float, default=0.8)
-    ap.add_argument("--min-plateau", type=int, default=3, help="amostras consecutivas acima do threshold")
+    ap.add_argument("--min-plateau", type=int, default=3,
+                    help="amostras consecutivas acima do threshold (nos patamares; "
+                         "com --tags, o valor do bloco: 2 → tag na 3ª amostra)")
+    ap.add_argument("--tags", action="store_true",
+                    help="conta os tags do Sync Short (SEARCH/COPY) com o --threshold "
+                         "e o --min-plateau indicados")
+    ap.add_argument("--min-gap", type=int, default=MIN_GAP,
+                    help=f"amostras mínimas desde a última tag no COPY (default {MIN_GAP})")
+    ap.add_argument("--max-copy", type=int, default=MAX_COPY,
+                    help=f"amostras em COPY até voltar a SEARCH (default {MAX_COPY})")
     ap.add_argument("--zoom-length", type=int, default=600)
     ap.add_argument("--out", default="results", help="pasta de saída")
     args = ap.parse_args()
@@ -229,6 +281,18 @@ def main():
     print("Estatísticas (N_win=%d):" % args.n_win)
     for k, v in st.items():
         print(f"  {k}: {v}")
+
+    if args.tags:
+        tags = detect_tags(c, args.threshold, args.min_plateau, args.min_gap, args.max_copy)
+        dur_ms = len(s) / FS * 1e3
+        print(f"Tags do Sync Short (SEARCH/COPY): threshold={args.threshold}, "
+              f"min_plateau={args.min_plateau}, min_gap={args.min_gap}")
+        print(f"  {len(tags)} tags em {dur_ms:.2f} ms de captura "
+              f"({len(tags) / dur_ms:.2f} tags/ms)")
+        if len(tags) > 1:
+            d = np.diff(tags)
+            print(f"  primeira tag na amostra {tags[0]} ({tags[0] / FS * 1e6:.1f} us); "
+                  f"intervalo mediano {np.median(d):.0f} amostras, mínimo {d.min()}")
 
     fig_overview(c, plateaus, args.threshold, args.n_win, out / "w1_c_overview.png")
 
