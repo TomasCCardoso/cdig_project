@@ -56,9 +56,9 @@ blocks:
 - name: freq
   id: variable
   parameters:
-    comment: 'Canal 6 = 2437e6 (2,4 GHz, antena Wi-Fi normal); canal 1 = 2412e6;
-      canal 36 = 5180e6 (a do paper). 2400e6 não é um canal Wi-Fi: com 20 MHz de
-      banda só apanha metade do canal 1.'
+    comment: "Canal 6 = 2437e6 (2,4 GHz, antena Wi-Fi normal); canal 1 = 2412e6; canal\
+      \ 36 = 5180e6 (a do paper). 2400e6 n\xE3o \xE9 um canal Wi-Fi: com 20 MHz de\
+      \ banda s\xF3 apanha metade do canal 1."
     value: 2437e6
   states:
     bus_sink: false
@@ -96,15 +96,17 @@ blocks:
 - name: out_file
   id: variable
   parameters:
-    comment: "Ficheiro de saída (complex64 intercalado). Caminho absoluto calculado
-      a partir do próprio script: o GRC corre o .py dentro de flowgraphs/, por isso
-      'captures/...' relativo ia parar a flowgraphs/captures (No such file or directory)."
-    value: "__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))), 'captures', 'pluto_rx.bin')"
+    comment: "Ficheiro de sa\xEDda (complex64 intercalado). Caminho absoluto calculado\
+      \ a partir do pr\xF3prio script: o GRC corre o .py dentro de flowgraphs/, por\
+      \ isso 'captures/...' relativo ia parar a flowgraphs/captures (No such file\
+      \ or directory)."
+    value: __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))),
+      'captures', 'pluto_rx.bin')
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [16, 608.0]
+    coordinate: [16, 632.0]
     rotation: 0
     state: enabled
 - name: samp_rate
@@ -145,7 +147,8 @@ blocks:
     bandwidth: int(bandwidth)
     bbdc: 'True'
     buffer_size: '32768'
-    comment: "uri vazio = descobre o Pluto sozinho (USB ou rede). Se falhar, põe 'ip:192.168.2.1'."
+    comment: "uri vazio = descobre o Pluto sozinho (USB ou rede). Se falhar, p\xF5\
+      e 'ip:192.168.2.1'."
     filter: ''
     filter_source: '''Auto'''
     fpass: '0'
@@ -160,7 +163,7 @@ blocks:
     rfdc: 'True'
     samplerate: int(samp_rate)
     type: fc32
-    uri: "''"
+    uri: '''ip:192.168.2.1'''
   states:
     bus_sink: false
     bus_source: false
