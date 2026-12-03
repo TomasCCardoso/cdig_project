@@ -25,9 +25,16 @@ vista de conjunto.
 | 8 | Over the air + Wireshark (sec. 3) | — | [ ] |
 
 Tudo o que está marcado foi medido **em simulação**, com um modelo NumPy que
-replica o módulo bloco a bloco. Não há USRP nem capturas neste ambiente, por isso
-**nada foi ainda confirmado contra o GNU Radio a correr**. Essa é a única dívida
-do trabalho até à Semana 7 e está listada na secção 7.
+replica o módulo bloco a bloco, sobre a captura do Moodle
+(`Sample1_20MHz_Channel36.bin`, 5,18 GHz). **As tags e o `frame_start` do módulo
+a correr ainda não foram comparados com o modelo** — essa é a dívida do trabalho
+até à Semana 7 e está listada na secção 7.
+
+A exceção é a Semana 1, que passou a ter uma segunda captura, gravada com
+hardware próprio: 10 lotes de 120 ms de um **ADALM-PLUTO** em **2,437 GHz (canal
+6)**, 20 MSPS e ganho 40 dB, por USB, com o `scripts/pluto_capture.py`
+(2026-12-03). O `c[n]` mostra tramas, mas com um piso de ruído 1,7× mais alto do
+que na captura do Moodle (secção 5.1).
 
 **Não foi necessário alterar o `gr-ieee802-11`.** As Semanas 1–6 usam o módulo
 como está; o que se acrescenta são `File Sink`s, `QT` sinks, `Tag Debug` e as
@@ -39,11 +46,15 @@ Python, fora do GNU Radio.
 ## 2. Como foi feito
 
 O guião pede experiências sobre uma captura (`Sample1_20MHz_Channel36.bin`) e um
-USRP. Sem hardware, a alternativa honesta é construir um **modelo de referência**
-do PHY: gerar a trama 802.11a em NumPy e aplicar-lhe, função a função, o que o
+USRP. Sem USRP, a alternativa honesta é construir um **modelo de referência** do
+PHY: gerar a trama 802.11a em NumPy e aplicar-lhe, função a função, o que o
 código C++ do módulo faz. Foi o método já usado na Semana 1, onde o modelo de
 `c[n]` foi validado contra a saída do flowgraph com erro médio absoluto de
 2,9×10⁻⁸ e desfasamento de 0 amostras.
+
+A partir de 2026-12-03 há também capturas próprias: um ADALM-PLUTO a 2,4 GHz
+(Pluto, secção 5.1). O que continua a faltar não é a captura, é o `projeto.grc`
+corrido sobre ela e as tags lidas no `Tag Debug` (secção 7).
 
 A regra seguida foi simples: **cada número do modelo vem de uma linha do
 módulo**, e o modelo não inventa nada que o módulo não faça. As referências estão
@@ -77,7 +88,8 @@ veria com o módulo.
 | Ficheiro | O que faz |
 |---|---|
 | `scripts/wifi_sim.py` | Modelo completo TX+RX: STF/LTS, SIGNAL, codificação convolucional, entrelaçamento, scrambler, constelações, canal, `sync_short`, `sync_long`, `frame_equalizer`, `decode_signal`. É a biblioteca de todas as experiências |
-| `scripts/plot_autocorr.py` | Semana 1: `c[n]` da captura, validação contra a saída do GNU Radio, varrimento de `N_win` |
+| `scripts/plot_autocorr.py` | Semana 1: `c[n]` da captura, validação contra a saída do GNU Radio, varrimento de `N_win`; aceita um ficheiro, vários ou um padrão (`'…_b*.bin'`) |
+| `scripts/pluto_capture.py` | capturas do ADALM-PLUTO em `complex64` a 20 MSPS, com diagnóstico de saturação/DC e loopback TX→RX opcional |
 | `scripts/w02_sync_short.py` | Semana 2: varrimento `threshold`×`min_plateau`×SNR e casos de falha |
 | `scripts/w03_long_sync.py` | Semana 3: CFO, atraso da segunda entrada, correlação do filtro emparelhado |
 | `scripts/w04_symbol_alignment.py` | Semana 4: Fig. 3, precisão do alinhamento com SNR e com ppm |
@@ -95,7 +107,8 @@ precisa de `captures/Sample1_20MHz_Channel36.bin`).
 ### 3.2 Resultados
 
 28 ficheiros em `results/`: 14 figuras e 14 CSVs (`w1_*` a `w7_*`) com os números
-exatos de cada tabela da wiki.
+exatos de cada tabela da wiki, mais as figuras e o CSV da captura do Pluto em
+`results/pluto/` (três figuras e um CSV, gerados pelo `plot_autocorr.py`).
 
 ### 3.3 Documentação
 
@@ -148,6 +161,41 @@ está desviada de uma amostra, ver secção 6.1).
 - `c[n]` **pode passar de 1** (máximo 2,17 fora dos patamares com `N_win = 48`):
   pela desigualdade de Cauchy-Schwarz `|a[n]| ≤ √(p[n]·p[n−16])`, e a
   normalização usa só `p[n]`.
+
+**A mesma cadeia sobre uma captura própria (ADALM-PLUTO, 2,437 GHz).** Gravaram-se
+10 lotes de 120 ms (`usb:1.6.5`, canal 6, 20 MSPS, ganho 40 dB, antenas da caixa)
+e o `plot_autocorr.py` leu os primeiros 20 M de amostras (~1 s, oito lotes
+completos e 0,8 M do nono). Comparação com a captura do Moodle, `N_win` = 48:
+
+| | Moodle (5,18 GHz) | Pluto (2,437 GHz) |
+|---|---:|---:|
+| patamares em 1 s | 12 531 | 29 563 |
+| largura média (amostras) | 28,7 | 33,1 |
+| `c` médio nos patamares | 0,92 | 0,90 |
+| `c` médio fora dos patamares | 0,16 | 0,27 |
+| desvio-padrão fora | 0,13 | 0,20 |
+
+![c[n] na captura do Pluto](../results/pluto/w1_c_zoom.png)
+
+- **A deteção funciona em hardware próprio.** `c[n]` sobe para ≈0,8 cerca de 60
+  amostras depois do início de uma trama e fica em 0,6–0,75 durante ~390
+  amostras: há tráfego OFDM no canal 6, apanhado mesmo com uma antena que não
+  cobre 2,4 GHz.
+- **O piso é 1,7× mais alto**, e o limiar 0,8 passa de 4,9 σ para 2,6 σ acima
+  dele. Isso tem duas consequências: os 29 563 patamares incluem muitos falsos
+  positivos — a contagem não é o número de tramas (conclusão 3 da Semana 1) — e
+  a média nos patamares (0,90) sai inflada, enquanto o patamar verdadeiro anda
+  nos 0,6–0,75, contra 0,98 no loopback.
+- **Porque o piso sobe:** ganho de 40 dB (4 dos 10 lotes saturaram o ADC, 0,08–
+  0,17 % das amostras), ruído do ADC e um canal 2,4 GHz cheio; um transmissor
+  independente acrescenta CFO, erro de relógio e multipercurso, que é o que
+  torna o patamar irregular.
+- **O efeito de `N_win` mantém-se** (8 fragmenta, 192 nunca chega a 0,8, 48 é o
+  equilíbrio), mas a descida é mais suave: 93× de `N_win` = 8 para 192, contra
+  428× no Moodle.
+- **Próximo passo:** repetir com antena de 2,4 GHz e `--gain 30` (piso mais
+  baixo), varrer o limiar e passar uma destas capturas pelo `projeto.grc`. Os
+  números completos estão em [Semana 1 §5.5](wiki/Week-01.md#5-resultados).
 
 ### 5.2 Semana 2 — limiares e falsos positivos
 
@@ -335,7 +383,9 @@ Na Semana 7 apareceram mais dois, ambos invisíveis até se olhar para os bytes:
 
 ## 7. O que falta (e como fechar)
 
-Todas as verificações pendentes dependem da mesma coisa: **uma captura real**.
+As verificações pendentes deixaram de estar bloqueadas pela captura: há ~1 s de
+amostras do Pluto a 2,4 GHz (secção 5.1) e a captura do Moodle a 5,18 GHz. Falta
+correr o `projeto.grc` sobre uma delas e ler as tags.
 
 | Verificação | Página | Como confirmar no GNU Radio |
 |---|---|---|
@@ -534,6 +584,8 @@ python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin
 python3 scripts/check_grc.py -v
 
 # capturas próprias com o ADALM-PLUTO (precisa de pyadi-iio e do rádio ligado)
+python3 scripts/pluto_capture.py --repeat 10 --samples 2400000 --gain 40 --uri usb:1.6.5
+python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin' --out results/pluto
 python3 scripts/pluto_capture.py --tx-loopback --repeat 5
 ```
 
@@ -546,6 +598,7 @@ scripts/w0N_*.py           experiências das semanas 2 a 7
 scripts/check_grc.py       validador dos .grc (sem GNU Radio)
 scripts/pluto_capture.py   capturas do ADALM-PLUTO em complex64 @ 20 MSPS
 results/                   figuras e CSVs citados na wiki
+results/pluto/             figuras e CSV da captura do ADALM-PLUTO (2,437 GHz)
 flowgraphs/projeto.grc     flowgraph de receção de uma captura
 flowgraphs/pluto_rx.grc    captura com o ADALM-PLUTO (20 MHz, 2,4/5,18 GHz)
 captures/                  capturas IQ (fora do git)
@@ -564,6 +617,10 @@ viés de 2,7 kHz e a obrigatoriedade de `Delay = sync_length`), 5.6 (a inversão
 dos bits do RATE) e 5.7 (a cauda antes do padding, o estado implícito do
 scrambler e o CRC por resíduo).
 
-O que falta é confirmação experimental com o módulo a correr sobre uma captura
-real — não mais teoria. O guia da secção 8 existe precisamente para isso: cada
-verificação da secção 7 tem ali o bloco, o parâmetro e a tag que a fecham.
+A captura própria já mostrou que a deteção por autocorrelação funciona fora do
+modelo: num ~1 s de amostras do Pluto em 2,437 GHz o `c[n]` tem a mesma forma do
+Moodle, com um piso mais alto porque o ganho de 40 dB satura o ADC e o canal 2,4
+GHz é mais ruidoso (secção 5.1). O que falta é confirmar o resto da cadeia com o
+módulo a correr sobre essas amostras — não mais teoria. O guia da secção 8 existe
+precisamente para isso: cada verificação da secção 7 tem ali o bloco, o parâmetro
+e a tag que a fecham.
