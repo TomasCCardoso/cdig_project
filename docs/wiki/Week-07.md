@@ -228,4 +228,6 @@ sítio).
   forma de `results/w7_snr.png`, mas noutra escala, porque aqui o eixo é a tensão
   de ruído do `channel_model` e não a SNR de amostra do modelo NumPy.
 
-Lista completa em [Flowgraphs](Flowgraphs.md).
+Lista completa em [Flowgraphs](Flowgraphs.md). Para verificar o FCS byte a byte
+com tramas tuas, de PSDU e FCS conhecidos, ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-7).

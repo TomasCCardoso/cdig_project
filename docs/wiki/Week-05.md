@@ -109,4 +109,6 @@ Companion e corre com **F6**; não precisa de captura nem de USRP.
   é a fase comum estimada nos quatro pilotos (±7, ±21) que a retira antes da
   decisão. É a experiência da secção 5 vista no próprio bloco.
 
-Lista completa em [Flowgraphs](Flowgraphs.md).
+Lista completa em [Flowgraphs](Flowgraphs.md). Para ver a correção de fase sobre
+uma captura tua, com CFO residual imposto no ADALM-PLUTO, ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-5).

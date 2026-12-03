@@ -210,3 +210,6 @@ Radio Companion e corre com **F6**; não precisa de captura nem de USRP.
 
 Corresponde à tabela da secção 4: os mesmos limiares, mas com o bloco do módulo em
 vez do modelo NumPy. Lista completa em [Flowgraphs](Flowgraphs.md).
+
+Para varrer o limiar sobre uma captura tua do ADALM-PLUTO, ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-2).

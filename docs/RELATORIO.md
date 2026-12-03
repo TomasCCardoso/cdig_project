@@ -105,7 +105,9 @@ própria trama e expõe o parâmetro a variar; está descrito em
 na respectiva página da semana. Os `.grc` podem ser verificados sem GNU Radio com
 `python3 scripts/check_grc.py` (só precisa de `pyyaml`): valida a estrutura, as
 ligações, as portas e as variáveis usadas, e foi assim que se corrigiram três
-erros que impediam o GRC de gerar o flowgraph.
+erros que impediam o GRC de gerar o flowgraph. As capturas próprias, feitas com um
+ADALM-PLUTO, e o que fazer com elas em cada semana estão em
+[Pluto](wiki/Pluto.md).
 
 `docs/wiki/Week-01.md` … `Week-07.md`, uma por semana, no formato já usado:
 objetivos, mapeamento para o código, experiências com tabelas e figuras, problemas
@@ -532,6 +534,9 @@ python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin
 
 # verificar os flowgraphs sem GNU Radio (só precisa de pyyaml)
 python3 scripts/check_grc.py -v
+
+# capturas próprias com o ADALM-PLUTO (precisa de pyadi-iio e do rádio ligado)
+python3 scripts/pluto_capture.py --tx-loopback --repeat 5
 ```
 
 ```
@@ -541,6 +546,7 @@ docs/wiki/Week-0N.md       páginas por semana
 scripts/wifi_sim.py        modelo TX+RX
 scripts/w0N_*.py           experiências das semanas 2 a 7
 scripts/check_grc.py       validador dos .grc (sem GNU Radio)
+scripts/pluto_capture.py   capturas do ADALM-PLUTO em complex64 @ 20 MSPS
 results/                   figuras e CSVs citados na wiki
 flowgraphs/w0N_*.grc       um flowgraph por semana (parâmetro a variar)
 flowgraphs/projeto.grc     flowgraph de receção da captura

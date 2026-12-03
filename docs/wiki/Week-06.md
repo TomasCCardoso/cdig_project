@@ -165,4 +165,6 @@ Radio Companion e corre com **F6**; não precisa de captura nem de USRP. Escreve
   símbolo. Mudar o `encoding` muda o RATE que o Wireshark mostra no radiotap
   (64-QAM 3/4 = 216).
 
-Lista completa em [Flowgraphs](Flowgraphs.md).
+Lista completa em [Flowgraphs](Flowgraphs.md). Para comparar `LS` e `STA` na mesma
+captura de um AP real (com o multipercurso da sala), ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-6).

@@ -164,3 +164,6 @@ correlacionador (`delay 16` → `conjugate` → `multiply` → `moving_average`)
 
 É o equivalente em GNU Radio da secção 5.3: o mesmo varrimento de `N_win`, agora
 com o bloco a correr. Lista completa em [Flowgraphs](Flowgraphs.md).
+
+Para repetir isto com uma captura tua, feita com o ADALM-PLUTO, ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-1).

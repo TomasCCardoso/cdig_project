@@ -154,4 +154,6 @@ GNU Radio Companion e corre com **F6**; não precisa de captura nem de USRP.
   amostra, ou seja **±156 kHz** — acima disso o desvio medido aparece reduzido
   (aliasing de fase), que é o que a secção 6 mede em simulação.
 
-Lista completa em [Flowgraphs](Flowgraphs.md).
+Lista completa em [Flowgraphs](Flowgraphs.md). Para impor um CFO conhecido com o
+ADALM-PLUTO e lê-lo na tag do `sync_long`, ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-3).

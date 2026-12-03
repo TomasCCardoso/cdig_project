@@ -123,4 +123,6 @@ Radio Companion e corre com **F6**; não precisa de captura nem de USRP.
 - Com `sync_length` = 240 em vez de 320 o `wifi_sync_long` nunca encontra o
   símbolo: é o atraso que alinha as duas metades do LTS.
 
-Lista completa em [Flowgraphs](Flowgraphs.md).
+Lista completa em [Flowgraphs](Flowgraphs.md). O erro de relógio só aparece com um
+transmissor independente: para o ver numa captura de um AP real, ver
+[Capturas com o ADALM-PLUTO](Pluto.md#semana-4).
