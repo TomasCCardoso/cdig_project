@@ -99,7 +99,11 @@ exatos de cada tabela da wiki.
 
 ### 3.3 Documentação
 
-`docs/wiki/Week-01.md` … `Week-06.md`, uma por semana, no formato já usado:
+Há também um `.grc` por semana em `flowgraphs/` (Semanas 1 a 7), que gera a sua
+própria trama e expõe o parâmetro a variar; está descrito em
+[Flowgraphs](wiki/Flowgraphs.md).
+
+`docs/wiki/Week-01.md` … `Week-07.md`, uma por semana, no formato já usado:
 objetivos, mapeamento para o código, experiências com tabelas e figuras, problemas
 e soluções, conclusão, pontos em aberto e checklist. `Home.md` é o índice;
 `docs/PLANO.md` tem o calendário com o estado de cada semana.
