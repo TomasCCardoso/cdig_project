@@ -502,7 +502,7 @@ blocks:
     delay: 'False'
     delay_sec: '0.001'
     maxoutbuf: '0'
-    minoutbuf: out_buf_size * 10
+    minoutbuf: max_symbols * 48 * 8 * 10
     pad_front: '500'
     pad_tail: '0'
   states:
@@ -967,7 +967,7 @@ blocks:
     comment: ''
     maxoutbuf: '0'
     minoutbuf: '0'
-    tag: packet_len
+    tag: '"packet_len"'
     type: complex
   states:
     bus_sink: false
@@ -1117,10 +1117,6 @@ connections:
   - '0'
   - pad
   - '0'
-- - pad
-  - '0'
-  - delay16
-  - '0'
 - - delay16
   - '0'
   - conj
@@ -1129,7 +1125,7 @@ connections:
   - '0'
   - mult
   - '0'
-- - pad
+- - channel
   - '0'
   - mult
   - '1'
@@ -1145,7 +1141,7 @@ connections:
   - '0'
   - divide
   - '0'
-- - pad
+- - channel
   - '0'
   - mag_sq
   - '0'
