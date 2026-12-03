@@ -144,3 +144,23 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 - Script: `scripts/plot_autocorr.py`
 - Flowgraph: `flowgraphs/projeto.grc`, `flowgraphs/projeto.py`
 - Figuras e estatísticas: `results/w1_*.png`, `results/w1_window_stats.csv`
+
+## 9. Flowgraph da semana
+
+[`flowgraphs/w01_correlacao.grc`](../../flowgraphs/w01_correlacao.grc) — abre no GNU
+Radio Companion e corre com **F6**. Não precisa de USRP nem da captura: gera as
+tramas 802.11a, passa-as pelo `channel_model` e é a saída do canal que alimenta o
+correlacionador (`delay 16` → `conjugate` → `multiply` → `moving_average`).
+
+- **A variar:** `window_size` (16, 32, 64, 128) no painel *Variables*. É lido no
+  construtor do bloco, por isso muda o valor e volta a correr com F6.
+- **O que é suposto ver:** no sink `c[n]`, um patamar perto de 0,9 durante a STF e
+  ~0 no silêncio; no sink `P[n]`, a potência a subir durante a trama. Janela
+  pequena: patamar ruidoso e curto, com picos no silêncio. Janela grande: patamar
+  mais estável, mas a subida atrasa. Com 192 (mais que as 160 amostras da STF)
+  deixa de haver patamar nítido.
+- Se mudares o atraso de 16 para 32 não aparece patamar nenhum: a STF só se repete
+  a cada 16 amostras (0,8 µs a 20 MHz).
+
+É o equivalente em GNU Radio da secção 5.3: o mesmo varrimento de `N_win`, agora
+com o bloco a correr. Lista completa em [Flowgraphs](Flowgraphs.md).

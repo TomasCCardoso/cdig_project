@@ -138,3 +138,20 @@ O `Sync Long` faz duas coisas ao mesmo tempo: localiza o início da trama com re
 - [x] Medir a estimativa vs. desvio real e encontrar o limite de ambiguidade.
 - [x] Medir o efeito de alterar o atraso.
 - [ ] Confirmar com uma captura real (`captures/Sample1_20MHz_Channel36.bin`) que o viés de 2,7 kHz também aparece com o bloco do GNU Radio.
+
+## Flowgraph da semana
+
+[`flowgraphs/w03_sync_longo_cfo.grc`](../../flowgraphs/w03_sync_longo_cfo.grc) — abre no
+GNU Radio Companion e corre com **F6**; não precisa de captura nem de USRP.
+
+- **A variar:** o slider `freq_offset` do `channel_model` (±300 kHz), a quente,
+  com o flowgraph a correr.
+- **O que é suposto ver:** até ~±50 kHz a constelação no `const_sink` fica parada,
+  porque o Sync Long mede e corrige o desvio; a ±300 kHz roda de símbolo para
+  símbolo ou deixa de haver deteção. A consola imprime a estimativa do bloco
+  (`log=True`): compara-a com o valor do slider.
+- A estimativa do Sync Long só é inequívoca dentro de ±1/(2·64) da taxa de
+  amostra, ou seja **±156 kHz** — acima disso o desvio medido aparece reduzido
+  (aliasing de fase), que é o que a secção 6 mede em simulação.
+
+Lista completa em [Flowgraphs](Flowgraphs.md).

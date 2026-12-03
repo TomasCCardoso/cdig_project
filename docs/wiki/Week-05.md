@@ -97,3 +97,16 @@ A correção de fase do `gr-ieee802-11` é uma malha simples e eficaz: a fase co
 - [x] Medir o EVM com e sem correção de fase.
 - [x] Verificar a linearidade de `beta` com o CFO residual.
 - [ ] Comparar com a tag `beta` do bloco numa captura real (Tag Debug no `frame_equalizer`).
+
+## Flowgraph da semana
+
+[`flowgraphs/w05_fase.grc`](../../flowgraphs/w05_fase.grc) — abre no GNU Radio
+Companion e corre com **F6**; não precisa de captura nem de USRP.
+
+- **A variar:** o slider `freq_offset` residual (0…60 kHz), a quente.
+- **O que é suposto ver:** duas constelações lado a lado. A da entrada do
+  equalizador roda símbolo a símbolo; a da saída (porta `symbols`) fica parada —
+  é a fase comum estimada nos quatro pilotos (±7, ±21) que a retira antes da
+  decisão. É a experiência da secção 5 vista no próprio bloco.
+
+Lista completa em [Flowgraphs](Flowgraphs.md).

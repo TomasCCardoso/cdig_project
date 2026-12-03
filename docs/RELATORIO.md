@@ -101,7 +101,11 @@ exatos de cada tabela da wiki.
 
 Há também um `.grc` por semana em `flowgraphs/` (Semanas 1 a 7), que gera a sua
 própria trama e expõe o parâmetro a variar; está descrito em
-[Flowgraphs](wiki/Flowgraphs.md).
+[Flowgraphs](wiki/Flowgraphs.md) e ligado, com o parâmetro e o que é suposto ver,
+na respectiva página da semana. Os `.grc` podem ser verificados sem GNU Radio com
+`python3 scripts/check_grc.py` (só precisa de `pyyaml`): valida a estrutura, as
+ligações, as portas e as variáveis usadas, e foi assim que se corrigiram três
+erros que impediam o GRC de gerar o flowgraph.
 
 `docs/wiki/Week-01.md` … `Week-07.md`, uma por semana, no formato já usado:
 objetivos, mapeamento para o código, experiências com tabelas e figuras, problemas
@@ -525,6 +529,9 @@ python3 scripts/w07_payload.py
 
 # Semana 1 precisa da captura
 python3 scripts/plot_autocorr.py --samples captures/Sample1_20MHz_Channel36.bin
+
+# verificar os flowgraphs sem GNU Radio (só precisa de pyyaml)
+python3 scripts/check_grc.py -v
 ```
 
 ```
@@ -533,7 +540,9 @@ docs/PLANO.md              calendário e estado
 docs/wiki/Week-0N.md       páginas por semana
 scripts/wifi_sim.py        modelo TX+RX
 scripts/w0N_*.py           experiências das semanas 2 a 7
+scripts/check_grc.py       validador dos .grc (sem GNU Radio)
 results/                   figuras e CSVs citados na wiki
+flowgraphs/w0N_*.grc       um flowgraph por semana (parâmetro a variar)
 flowgraphs/projeto.grc     flowgraph de receção da captura
 captures/                  capturas IQ (fora do git)
 ```

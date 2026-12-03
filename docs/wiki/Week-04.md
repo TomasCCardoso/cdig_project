@@ -108,3 +108,19 @@ O alinhamento de símbolos no `gr-ieee802-11` é feito por um filtro emparelhado
 - [x] Medir a precisão do `frame_start` com ruído.
 - [x] Medir o efeito de ppm no alinhamento e na fase.
 - [ ] Repetir com a captura real e comparar `frame_start` com o do bloco do GNU Radio (tag `wifi_start`).
+
+## Flowgraph da semana
+
+[`flowgraphs/w04_alinhamento.grc`](../../flowgraphs/w04_alinhamento.grc) — abre no GNU
+Radio Companion e corre com **F6**; não precisa de captura nem de USRP.
+
+- **A variar:** `epsilon` do `channel_model` (1,0 → 1,0 + 50e-6) e `pdu_length`
+  (100 → 1500) no painel *Variables*. São lidos no construtor: muda e corre com F6.
+- **O que é suposto ver:** com `epsilon` = 1,0 a constelação fica limpa do
+  princípio ao fim da trama. Com 50 ppm, a trama de 100 bytes (18 símbolos) sai
+  quase intacta; a de 1500 bytes (300 símbolos) abre-se ao longo da trama e o FCS
+  falha — o erro de amostragem é cumulativo, como na secção 6.
+- Com `sync_length` = 240 em vez de 320 o `wifi_sync_long` nunca encontra o
+  símbolo: é o atraso que alinha as duas metades do LTS.
+
+Lista completa em [Flowgraphs](Flowgraphs.md).

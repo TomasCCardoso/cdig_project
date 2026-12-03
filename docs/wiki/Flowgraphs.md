@@ -33,6 +33,39 @@ Os números absolutos de SNR não são comparáveis aos do modelo NumPy
 (`results/w7_snr.png`): aqui o eixo é a tensão de ruído do `channel_model`, com a
 normalização do GNU Radio, não a SNR de amostra do modelo.
 
+### 2.1 Verificar os `.grc` sem GNU Radio
+
+O repositório tem um validador que não precisa do GNU Radio instalado, só de
+`pyyaml`:
+
+```bash
+python3 scripts/check_grc.py       # todos os flowgraphs/*.grc
+python3 scripts/check_grc.py -v    # mostra também os avisos
+```
+
+O que ele verifica:
+
+| Verificação | Erro que evita |
+|---|---|
+| o ficheiro é YAML válido, com `options`, `blocks`, `connections` e `metadata.grc_version` | GRC não abre o ficheiro |
+| nomes de bloco únicos e identificadores Python válidos | o GRC usa o nome como variável no código gerado |
+| ligações com 4 campos, a apontar para blocos que existem | ligação órfã |
+| portas numeradas de 0 a N-1, sem buracos, e dentro do número declarado (`ninputs`, `num_inputs`, `num_ports`, `nconnections`) | ligação a uma porta que o bloco não tem |
+| a mesma entrada não está ligada duas vezes | o GRC recusa duas ligações à mesma entrada |
+| blocos com portas que ficaram pendurados | bloco que nunca corre |
+| identificadores usados nas expressões (`window_size`, `max_symbols`, ...) existem como variável | `NameError` ao gerar o flowgraph |
+
+Foi com ele que apareceram, e foram corrigidos, três erros nos `.grc` das
+semanas: o `minoutbuf` do `packet_pad` usava um `out_buf_size` que não estava
+definido; o `delay 16` do correlacionador estava ligado ao mesmo tempo à saída do
+`packet_pad` e à do canal; e o `tag:` de um `pdu_to_tagged_stream` estava sem
+aspas. Nenhum destes erros é visível a ler o ficheiro — os três impediam o GRC de
+gerar o Python.
+
+O que ele **não** verifica: se o nome de cada parâmetro existe no bloco, se as
+portas têm o tipo certo e se o flowgraph corre. Isso exige o GNU Radio (abrir e
+carregar em F6).
+
 ## 3. O esqueleto comum
 
 Todos os ficheiros têm a mesma espinha dorsal, copiada dos exemplos do módulo
@@ -63,6 +96,12 @@ que escreve um `.pcap` legível no Wireshark.
 | 5 | `flowgraphs/w05_fase.grc` | `freq_offset` residual (slider, 0…60 kHz) | antes do equalizador a constelação roda símbolo a símbolo; depois fica parada (pilotos ±7, ±21) |
 | 6 | `flowgraphs/w06_equalizador.grc` | `taps` (`[1.0]` → `[1.0, 0.5, 0.3]`) e `chan_est` (LS/LMS/Linear Comb/STA) | com multipercurso a constelação continua utilizável e as tramas chegam ao `.pcap`; muda o `encoding` e vê o RATE no pacote |
 | 7 | `flowgraphs/w07_payload.grc` | `snr` (slider, −5…30 dB) e `encoding` | acima de ~15 dB passa quase tudo, abaixo de ~8 dB quase nada: o joelho do FCS |
+
+Cada ficheiro está ligado, com o parâmetro e o que ver, também na respectiva
+página da semana: [Semana 1](Week-01.md#9-flowgraph-da-semana),
+[2](Week-02.md#flowgraph-da-semana), [3](Week-03.md#flowgraph-da-semana),
+[4](Week-04.md#flowgraph-da-semana), [5](Week-05.md#flowgraph-da-semana),
+[6](Week-06.md#flowgraph-da-semana), [7](Week-07.md#flowgraph-da-semana).
 
 ### 4.1 Semana 1 — autocorrelação e potência
 
@@ -136,11 +175,13 @@ efeito de `results/w7_snr.png`, com outra escala de SNR.
 
 ## 6. Limitações
 
-- **Estes flowgraphs não foram abertos no GNU Radio**: o ambiente onde foram
-  escritos não tem o GNU Radio instalado. Os blocos, nomes de parâmetros e portas
-  foram copiados literalmente de `examples/wifi_loopback.grc` e
-  `examples/wifi_phy_hier.grc` do módulo (é o que a validação automática
-  verifica), mas a primeira execução é tua — se algum bloco reclamar, diz qual.
+- **Estes flowgraphs ainda não foram abertos no GNU Radio**: foram escritos num
+  ambiente sem GNU Radio, com os blocos, nomes de parâmetros e portas copiados
+  literalmente de `examples/wifi_loopback.grc` e `examples/wifi_phy_hier.grc` do
+  módulo, e validados só estruturalmente por `scripts/check_grc.py` (secção 2.1),
+  que já corrigiu três erros de geração. A primeira execução real é a tua — se
+  algum bloco reclamar de um parâmetro que não existe nesta versão do módulo, diz
+  qual.
 - O canal é o `channel_model` do GNU Radio: ruído gaussiano, CFO constante,
   relógio com erro constante e multipercurso estático. Não há desvanecimento nem
   variação no tempo.
@@ -156,4 +197,6 @@ efeito de `results/w7_snr.png`, com outra escala de SNR.
 - `flowgraphs/w05_fase.grc` — Semana 5
 - `flowgraphs/w06_equalizador.grc` — Semana 6
 - `flowgraphs/w07_payload.grc` — Semana 7
-- `flowgraphs/projeto.grc` — o flowgraph único do projeto (offline, com captura)
+- `flowgraphs/projeto.grc` — o flowgraph único do projeto (offline, lê
+  `captures/Sample1_20MHz_Channel36.bin`)
+- `scripts/check_grc.py` — o validador dos `.grc` (secção 2.1)
