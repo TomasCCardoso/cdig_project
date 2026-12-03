@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Captura de amostras IQ do ADALM-PLUTO para o formato do projeto.
+
+Grava `complex64` intercalado (o mesmo formato que o `File Source` do GNU Radio
+e que o `scripts/plot_autocorr.py` esperam), a 20 MSPS, para um `.bin` em
+`captures/`. O `c[n]` e o resto da cadeia não dependem da amplitude absoluta,
+por isso as amostras saem normalizadas a ±1 (divisão pelo fundo de escala do
+ADC de 12 bits, 2048).
+
+Três modos:
+
+  1. receber o que está no ar (um AP em 5,18 GHz com tráfego, por exemplo);
+  2. receber as nossas próprias tramas 802.11a geradas por `scripts/wifi_sim.py`,
+     com o Pluto em full duplex e um cabo TX→RX com atenuador (é a única forma
+     de garantir uma trama conhecida, com FCS verificável);
+  3. converter para `complex64` um ficheiro `cs16` (int16 intercalado) gravado
+     com `iio_readdev` ou com um `File Sink` do GNU Radio em `short`.
+
+Requer `pyadi-iio` (e a libiio do sistema):
+
+    sudo apt install libiio-utils libiio0      # iio_info, libiio
+    pip install pyadi-iio numpy
+
+Exemplos:
+
+    python3 scripts/pluto_capture.py --info
+    python3 scripts/pluto_capture.py --freq 5.18e9 --samples 40000
+    python3 scripts/pluto_capture.py --tx-loopback --encoding BPSK_1_2 --repeat 5
+    python3 scripts/pluto_capture.py --from-cs16 /tmp/pluto.cs16 -o captures/pluto_ch36.bin
+
+Cuidados: o Pluto só garante ~4 MSPS sem perdas pelo USB 2.0. A 20 MSPS
+(necessários para a numeração 802.11a) a captura é fiável apenas nos primeiros
+milhares de amostras — usa capturas curtas (`--samples 40000` = 2 ms) e repete.
+Nunca ligues o TX ao RX sem um atenuador de pelo menos 20 dB (30 dB é o seguro).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+
+FS_80211A = 20e6          # única taxa compatível com a numeração do 802.11a
+ADC_FULL_SCALE = 2048.0   # ADC de 12 bits: -2048..2047
+
+DEFAULT_URI = "ip:192.168.2.1"
+
+
+def die(msg: str) -> None:
+    sys.exit(f"erro: {msg}")
+
+
+def load_adi():
+    try:
+        import adi  # noqa: F401
+    except ImportError:
+        die("falta o pyadi-iio: pip install pyadi-iio  (e 'sudo apt install libiio0 libiio-utils')")
+    return adi
+
+
+# --------------------------------------------------------------------------- #
+# Conversão e diagnóstico
+# --------------------------------------------------------------------------- #
+def to_complex64(x: np.ndarray, scale: float = ADC_FULL_SCALE) -> np.ndarray:
+    """Amostras do Pluto (complexas em contagens int16) -> complex64 em ±1."""
+    x = np.asarray(x)
+    if not np.iscomplexobj(x):
+        if x.size % 2:
+            die(f"número ímpar de amostras ({x.size}): não é I/Q intercalado?")
+        x = x.reshape(-1, 2)
+        x = x[:, 0] + 1j * x[:, 1]
+    return (x.astype(np.complex64) / np.float32(scale)).astype(np.complex64)
+
+
+def describe(x: np.ndarray, label: str = "") -> dict:
+    """Estatísticas que dizem se a captura serve (clipping, DC, potência)."""
+    n = len(x)
+    mag = np.abs(x)
+    peak, rms = float(mag.max()), float(np.sqrt(np.mean(mag ** 2)))
+    th = max(n // 10, 1)
+    head, tail = float(np.mean(mag[:th])), float(np.mean(mag[-th:]))
+    dc = float(np.abs(np.mean(x)))
+    clipped = float(np.mean(mag >= 0.999)) * 100
+    stats = {"n": n, "peak": peak, "rms": rms, "clipped_pct": clipped,
+             "dc": dc, "head": head, "tail": tail}
+    tag = f"[{label}] " if label else ""
+    print(f"{tag}{n} amostras ({n / FS_80211A * 1e3:.2f} ms @ 20 Msps)")
+    print(f"  pico={peak:.3f}  rms={rms:.3f}  "
+          f"saturado={clipped:.2f}%  DC={dc:.4f} ({20 * np.log10(max(dc, 1e-12) / max(rms, 1e-12)):.1f} dBc)")
+    if peak >= 0.999:
+        print("  aviso: há amostras no fundo de escala (ADC saturado) — baixa o ganho do RX")
+    if clipped > 0.1:
+        print("  aviso: saturação em mais de 0,1% das amostras")
+    if rms < 0.002:
+        print("  aviso: sinal muito fraco — sobe o ganho do RX ou confirma a antena/porta")
+    print(f"  |x| médio: primeiro décimo={head:.3f}  último décimo={tail:.3f}")
+    return stats
+
+
+def save(x: np.ndarray, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    x.astype(np.complex64).tofile(path)
+    print(f"  -> {path}  ({path.stat().st_size / 1e6:.2f} MB, complex64)")
+
+
+# --------------------------------------------------------------------------- #
+# Trama de loopback
+# --------------------------------------------------------------------------- #
+def loopback_buffer(args, fs: int):
+    """Uma trama 802.11a + silêncio, para o TX cíclico. Devolve (buffer, meta)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import wifi_sim  # noqa: E402
+
+    fr = wifi_sim.make_frame(psdu_len=args.psdu_len, encoding_name=args.encoding,
+                             with_fcs=True)
+    wave = np.asarray(fr["samples"], dtype=np.complex128)
+    wave = wave / np.max(np.abs(wave)) * (args.tx_amplitude * 32768)
+    gap = np.zeros(int(round(args.gap_ms * 1e-3 * fs)), dtype=np.complex128)
+    buf = np.concatenate([wave, gap]).astype(np.complex64)
+    meta = {
+        "n_frame": len(wave),
+        "n_period": len(buf),
+        "psdu_len": args.psdu_len,
+        "encoding": args.encoding,
+        "fcs": fr["fcs"].tobytes().hex() if fr["fcs"] is not None else None,
+    }
+    return buf, meta
+
+
+# --------------------------------------------------------------------------- #
+# Main
+# --------------------------------------------------------------------------- #
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--uri", default=DEFAULT_URI,
+                    help=f"URI do Pluto (default {DEFAULT_URI}; 'usb:' também serve)")
+    ap.add_argument("--info", action="store_true", help="só listar o contexto e os dispositivos")
+    ap.add_argument("--freq", type=float, default=5.18e9,
+                    help="frequência central do RX em Hz (default 5.18e9 = canal 36)")
+    ap.add_argument("--tx-freq", type=float, default=None,
+                    help="frequência do TX no loopback (default = --freq; um desvio de "
+                         "30 kHz cria um CFO residual controlado, útil na Semana 5)")
+    ap.add_argument("--rate", type=float, default=FS_80211A,
+                    help="taxa de amostragem (default 20e6, a do 802.11a)")
+    ap.add_argument("--bw", type=float, default=None,
+                    help="largura de banda do filtro do RX (default = --rate, máx. 20e6)")
+    ap.add_argument("--gain", type=float, default=40.0, help="ganho do RX em dB (0..73)")
+    ap.add_argument("--samples", type=int, default=40_000,
+                    help="amostras por captura (default 40000 = 2 ms)")
+    ap.add_argument("--seconds", type=float, default=None,
+                    help="alternativa a --samples, em segundos")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="nº de capturas seguidas (ficheiros _b0, _b1, ...)")
+    ap.add_argument("-o", "--output", default=None,
+                    help="ficheiro de saída (default captures/pluto_ch36_20msps.bin)")
+    ap.add_argument("--tx-loopback", action="store_true",
+                    help="transmite as nossas tramas 802.11a em cíclico e recebe-as")
+    ap.add_argument("--encoding", default="BPSK_1_2", help="modulação do loopback")
+    ap.add_argument("--psdu-len", type=int, default=100, help="LENGTH/PSDU do loopback (bytes)")
+    ap.add_argument("--gap-ms", type=float, default=1.0, help="silêncio entre tramas (ms)")
+    ap.add_argument("--tx-amplitude", type=float, default=0.2,
+                    help="pico do TX em fração do fundo de escala (default 0.2)")
+    ap.add_argument("--tx-gain", type=float, default=-20.0,
+                    help="ganho do TX em dB, -90..0 (default -20)")
+    ap.add_argument("--from-cs16", metavar="FILE",
+                    help="converter um ficheiro int16 intercalado (cs16) para complex64")
+    args = ap.parse_args(argv)
+
+    if args.rate != FS_80211A:
+        print(f"aviso: --rate {args.rate / 1e6:g} MSps; a numeração do 802.11a "
+              f"assume 20 MSps e os nossos scripts também")
+
+    # --- conversão de um ficheiro já gravado --------------------------------
+    if args.from_cs16:
+        raw = np.fromfile(args.from_cs16, dtype=np.int16)
+        if raw.size % 2:
+            die(f"{args.from_cs16} tem {raw.size} int16: não é I/Q intercalado")
+        x = to_complex64(raw)
+        describe(x, "cs16")
+        out = Path(args.output or
+                   Path("captures") / (Path(args.from_cs16).stem + ".bin"))
+        save(x, out)
+        return 0
+
+    if args.samples <= 0:
+        die("--samples tem de ser positivo")
+
+    adi = load_adi()
+
+    # --- ligação ------------------------------------------------------------
+    print(f"a ligar a {args.uri} ...")
+    try:
+        sdr = adi.Pluto(uri=args.uri)
+    except Exception as exc:  # noqa: BLE001 - a mensagem do libiio ajuda
+        die(f"não consegui abrir o Pluto ({exc}); vê `iio_info -s` e o --uri")
+
+    if args.info:
+        print(f"  contexto: {sdr.uri if hasattr(sdr, 'uri') else args.uri}")
+        print(f"  sample_rate={sdr.sample_rate:.0f}  rx_lo={sdr.rx_lo:.0f}  tx_lo={sdr.tx_lo:.0f}")
+        print("  canais RX:", sdr.rx_channel_names)
+        print("  canais TX:", sdr.tx_channel_names)
+        return 0
+
+    # --- configuração do RX -------------------------------------------------
+    samples = args.samples
+    if args.seconds:
+        samples = int(round(args.seconds * args.rate))
+    sdr.sample_rate = int(args.rate)
+    sdr.rx_lo = int(args.freq)
+    sdr.rx_rf_bandwidth = int(args.bw or min(args.rate, 20e6))
+    sdr.gain_control_mode_chan0 = "manual"
+    sdr.rx_hardwaregain_chan0 = float(args.gain)
+    sdr.rx_enabled_channels = [0]
+    sdr.rx_buffer_size = samples
+    print(f"RX: {args.freq / 1e9:.4f} GHz, {args.rate / 1e6:g} MSps, "
+          f"bw {sdr.rx_rf_bandwidth / 1e6:g} MHz, ganho {sdr.rx_hardwaregain_chan0:g} dB, "
+          f"buffer {samples} amostras")
+
+    # --- TX opcional (full duplex) -----------------------------------------
+    meta = None
+    if args.tx_loopback:
+        buf, meta = loopback_buffer(args, int(args.rate))
+        sdr.tx_lo = int(args.tx_freq or args.freq)
+        sdr.tx_rf_bandwidth = int(min(args.rate, 20e6))
+        sdr.tx_hardwaregain_chan0 = float(args.tx_gain)
+        sdr.tx_cyclic_buffer = True
+        sdr.tx(buf)
+        print(f"TX: {meta['encoding']}, PSDU {meta['psdu_len']} B, FCS {meta['fcs']}, "
+              f"periodo {meta['n_period']} amostras ({meta['n_period'] / args.rate * 1e3:.2f} ms), "
+              f"CFO {((args.tx_freq or args.freq) - args.freq) / 1e3:+.1f} kHz")
+        print("    (loopback: TX→atenuador→RX; nunca ligues os dois sem atenuador)")
+
+    out = Path(args.output or "captures/pluto_ch36_20msps.bin")
+
+    # --- captura ------------------------------------------------------------
+    try:
+        for k in range(args.repeat):
+            x = to_complex64(sdr.rx())
+            label = f"b{k}" if args.repeat > 1 else ""
+            describe(x, label)
+            if args.repeat > 1:
+                save(x, out.with_name(f"{out.stem}_b{k}{out.suffix}"))
+            else:
+                save(x, out)
+    finally:
+        if args.tx_loopback:
+            try:
+                sdr.tx_destroy_buffer()
+            except Exception:  # noqa: BLE001
+                pass
+
+    if meta:
+        print(f"\nO que procurar: uma trama de {meta['n_frame']} amostras "
+              f"({meta['n_frame'] / args.rate * 1e3:.3f} ms) por período, "
+              f"precedida da STF (patamar de c[n] ~0,9).")
+        print(f"PSDU esperado: LENGTH={meta['psdu_len']} B, FCS={meta['fcs']}.")
+    print("\nA seguir: python3 scripts/plot_autocorr.py --samples "
+          f"{out} --out results/pluto")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
