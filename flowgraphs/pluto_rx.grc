@@ -1,13 +1,23 @@
 options:
   parameters:
+    alias: ''
     author: ''
     catch_exceptions: 'True'
-    category: '[CDIG]'
-    cmake_opt: ''
-    comment: "CAPTURA COM O ADALM-PLUTO - 20 MHz de banda\n\n1. Liga o Pluto e confirma que o GNU Radio o vê: `iio_info -s`.\n2. Corre (F6). O flowgraph escreve `captures/pluto_rx.bin` (complex64,\n   20 MSPS = 20 MHz de banda, como no paper) e depois fica parado: o `Head`\n   deixa de consumir quando chega a `n_samples`. Espera um instante e para\n   com F7 (ou Ctrl+C) - o ficheiro ja esta escrito.\n3. Verifica: `python3 scripts/plot_autocorr.py --samples captures/pluto_rx.bin\n   --out results/pluto`.\n\nA VARIAR (painel Variables):\n- `freq` = 2437e6 (canal 6, 2.4 GHz, o que funciona com uma antena Wi-Fi\n  normal) ou 5180e6 (canal 36, a frequencia do paper).\n- `gain` = 40 dB para comecar; sobe se o sinal for fraco, baixa se saturar.\n- `n_samples` = 40000 (2 ms). Aumentar muito faz o USB 2.0 perder amostras.\n\nO que e suposto ver: com trafego Wi-Fi no canal, patamares no `c[n]`\n(scripts/plot_autocorr.py). Sem trafego, so ruido e o pico de DC."
+    comment: "CAPTURA COM O ADALM-PLUTO - 20 MHz de banda\n\n1. Liga o Pluto e confirma\
+      \ que o GNU Radio o v\xEA: `iio_info -s`.\n2. Corre (F6). O flowgraph escreve\
+      \ `captures/pluto_rx.bin` (complex64,\n   20 MSPS = 20 MHz de banda, como no\
+      \ paper) e depois fica parado: o `Head`\n   deixa de consumir quando chega a\
+      \ `n_samples`. Espera um instante e para\n   com F7 (ou Ctrl+C) - o ficheiro\
+      \ ja esta escrito.\n3. Verifica: `python3 scripts/plot_autocorr.py --samples\
+      \ captures/pluto_rx.bin\n   --out results/pluto`.\n\nA VARIAR (painel Variables):\n\
+      - `freq` = 2437e6 (canal 6, 2.4 GHz, o que funciona com uma antena Wi-Fi\n \
+      \ normal) ou 5180e6 (canal 36, a frequencia do paper).\n- `gain` = 40 dB para\
+      \ comecar; sobe se o sinal for fraco, baixa se saturar.\n- `n_samples` = 40000\
+      \ (2 ms). Aumentar muito faz o USB 2.0 perder amostras.\n\nO que e suposto ver:\
+      \ com trafego Wi-Fi no canal, patamares no `c[n]`\n(scripts/plot_autocorr.py).\
+      \ Sem trafego, so ruido e o pico de DC."
     copyright: ''
     description: ''
-    gen_cmake: 'On'
     gen_linking: dynamic
     generate_options: no_gui
     generator_class_name: PythonNoGuiGenerator
@@ -16,160 +26,94 @@ options:
     id: pluto_rx
     max_nouts: '0'
     output_language: python
-    placement: (0,0)
-    qt_qss_theme: ''
     realtime_scheduling: ''
-    run: 'True'
     run_command: '{python} -u {filename}'
     run_options: run
-    sizing_mode: fixed
     thread_safe_setters: ''
     title: Pluto RX - captura a 20 MSPS
-    window_size: (1000,1000)
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 16
-    - 12
+    coordinate: [16, 12]
     rotation: 0
     state: enabled
+
 blocks:
-- name: nota
-  id: note
-  parameters:
-    note: "CAPTURA COM O ADALM-PLUTO - 20 MHz de banda\n\n1. Liga o Pluto e confirma que o GNU Radio o ve: `iio_info -s`.\n2. Corre (F6). Escreve `captures/pluto_rx.bin` (complex64, 20 MSPS). Quando o\n   `Head` chega a `n_samples` deixa de consumir e o flowgraph fica parado; o\n   ficheiro ja esta escrito - para com F7.\n3. Verifica com `python3 scripts/plot_autocorr.py --samples captures/pluto_rx.bin\n   --out results/pluto`.\n\nA VARIAR: `freq` (2437e6 = canal 6 em 2.4 GHz; 5180e6 = canal 36, o do paper),\n`gain` (40 dB para comecar) e `n_samples` (40000 = 2 ms; mais do que isso e o\nUSB 2.0 comeca a perder amostras)."
-  states:
-    bus_sink: false
-    bus_source: false
-    bus_structure: null
-    coordinate:
-    - 40
-    - 720
-    rotation: 0
-    state: enabled
-- name: samp_rate
+- name: bandwidth
   id: variable
   parameters:
-    comment: 'Taxa de amostragem = largura de banda do 802.11a (20 MHz).'
+    comment: "Largura de banda do filtro de RF (Hz). O paper usa 20 MHz; o m\xE1ximo\
+      \ do Pluto \xE9 20 MHz."
     value: 20e6
-    alias: ''
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 40
-    - 20
+    coordinate: [528, 408.0]
     rotation: 0
     state: enabled
 - name: freq
   id: variable
   parameters:
-    comment: '2437e6 = canal 6 (2,4 GHz, antena Wi-Fi normal); 5180e6 = canal 36 (a do paper).'
-    value: 2437e6
-    alias: ''
+    comment: 2437e6 = canal 6 (2,4 GHz, antena Wi-Fi normal); 5180e6 = canal 36 (a
+      do paper).
+    value: 2400e6
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 40
-    - 100
-    rotation: 0
-    state: enabled
-- name: bandwidth
-  id: variable
-  parameters:
-    comment: 'Largura de banda do filtro de RF (Hz). O paper usa 20 MHz; o máximo do Pluto é 20 MHz.'
-    value: 20e6
-    alias: ''
-  states:
-    bus_sink: false
-    bus_source: false
-    bus_structure: null
-    coordinate:
-    - 40
-    - 180
+    coordinate: [528, 608.0]
     rotation: 0
     state: enabled
 - name: gain
   id: variable
   parameters:
-    comment: 'Ganho manual do RX em dB (0..73). Sobe se o sinal for fraco, baixa se saturar.'
+    comment: Ganho manual do RX em dB (0..73). Sobe se o sinal for fraco, baixa se
+      saturar.
     value: '40'
-    alias: ''
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 40
-    - 260
+    coordinate: [16, 416.0]
     rotation: 0
     state: enabled
 - name: n_samples
   id: variable
   parameters:
-    comment: 'Amostras a gravar (40000 = 2 ms a 20 MSPS). Muito mais do que isto faz o USB 2.0 perder amostras.'
+    comment: Amostras a gravar (40000 = 2 ms a 20 MSPS). Muito mais do que isto faz
+      o USB 2.0 perder amostras.
     value: '40000'
-    alias: ''
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 40
-    - 340
+    coordinate: [16, 512.0]
     rotation: 0
     state: enabled
 - name: out_file
   id: variable
   parameters:
-    comment: 'Ficheiro de saída (complex64 intercalado, o formato do projeto).'
+    comment: "Ficheiro de sa\xEDda (complex64 intercalado, o formato do projeto)."
     value: '"captures/pluto_rx.bin"'
-    alias: ''
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 40
-    - 420
+    coordinate: [16, 608.0]
     rotation: 0
     state: enabled
-- name: pluto
-  id: iio_pluto_source
+- name: samp_rate
+  id: variable
   parameters:
-    affinity: ''
-    alias: ''
-    bandwidth: bandwidth
-    bbdc: 'True'
-    buffer_size: '32768'
-    comment: ''
-    filter: ''
-    filter_source: "'Auto'"
-    fpass: '0'
-    frequency: freq
-    fstop: '0'
-    gain1: "'manual'"
-    len_tag_key: '"packet_len"'
-    manual_gain1: gain
-    maxoutbuf: '0'
-    minoutbuf: '0'
-    quadrature: 'True'
-    rfdc: 'True'
-    samplerate: samp_rate
-    type: fc32
-    uri: "''"
+    comment: Taxa de amostragem = largura de banda do 802.11a (20 MHz).
+    value: 20e6
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 300
-    - 200
+    coordinate: [528, 504.0]
     rotation: 0
     state: enabled
 - name: head
@@ -187,9 +131,38 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 560
-    - 200
+    coordinate: [744, 168.0]
+    rotation: 0
+    state: enabled
+- name: pluto
+  id: iio_pluto_source
+  parameters:
+    affinity: ''
+    alias: ''
+    bandwidth: int(bandwidth)
+    bbdc: 'True'
+    buffer_size: '32768'
+    comment: ''
+    filter: ''
+    filter_source: '''Auto'''
+    fpass: '0'
+    frequency: int(freq)
+    fstop: '0'
+    gain1: '''manual'''
+    len_tag_key: '"packet_len"'
+    manual_gain1: gain
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    quadrature: 'True'
+    rfdc: 'True'
+    samplerate: int(samp_rate)
+    type: fc32
+    uri: '''192.168.2.1'''
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [536, 172.0]
     rotation: 0
     state: enabled
 - name: sink
@@ -200,27 +173,21 @@ blocks:
     append: 'False'
     comment: ''
     file: out_file
-    unbuffered: 'False'
     type: complex
+    unbuffered: 'False'
     vlen: '1'
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate:
-    - 780
-    - 200
+    coordinate: [992, 200.0]
     rotation: 0
     state: enabled
+
 connections:
-- - pluto
-  - '0'
-  - head
-  - '0'
-- - head
-  - '0'
-  - sink
-  - '0'
+- [head, '0', sink, '0']
+- [pluto, '0', head, '0']
+
 metadata:
   file_format: 1
-  grc_version: v3.10.9.2
+  grc_version: 3.10.12.0
