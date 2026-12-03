@@ -117,6 +117,85 @@ Observações (lidas do gráfico, valores aproximados):
 
 Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tramas individuais. Nota: a figura usa *max-pooling* (máximo em blocos de 1 000 amostras), o que eleva visualmente o piso; o piso real é o da tabela (`c` médio fora dos patamares ≈ 0,16 para N=48).
 
+### 5.5 Captura própria do ADALM-PLUTO (2,4 GHz, canal 6)
+
+A mesma cadeia, agora sobre amostras gravadas com o Pluto em vez da captura do
+Moodle. Material e parâmetros (ver [Pluto](Pluto.md#procedimento-b--um-ap-real-no-canal-36)):
+
+| Parâmetro | Valor |
+|---|---|
+| Frequência | 2,437 GHz (canal 6) |
+| Taxa / banda | 20 MSPS / 20 MHz |
+| Ganho do RX | 40 dB (manual) |
+| Capturas | 10 × 2,4 M amostras = 120 ms cada, por USB (`usb:1.6.5`) |
+| Antena | as da caixa (824–894 MHz e 1710–2170 MHz, **não cobrem 2,4 GHz**) |
+| Analisado | os primeiros 20 M de amostras (~1 s): 8 lotes completos e 0,8 M do nono; o décimo não entra |
+
+```bash
+python3 scripts/pluto_capture.py --repeat 10 --samples 2400000 --gain 40 --uri usb:1.6.5
+python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin' --out results/pluto
+```
+
+![Vista global da captura do Pluto](../../results/pluto/w1_c_overview.png)
+![Zoom na primeira trama da captura do Pluto](../../results/pluto/w1_c_zoom.png)
+![Varrimento de N_win na captura do Pluto](../../results/pluto/w1_window_sweep.png)
+
+Estatísticas sobre 1 s, mesmos parâmetros (threshold 0,8, patamar = pelo menos
+3 amostras consecutivas; `results/pluto/w1_window_stats.csv`):
+
+| N_win | nº de patamares | largura média (amostras) | `c` médio nos patamares | `c` médio fora dos patamares | desvio-padrão fora | máximo fora |
+|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 278 151 | 12,9 | 1,01 | 0,42 | 0,21 | 3,09 |
+| 16 | 149 112 | 17,2 | 0,94 | 0,35 | 0,20 | 1,91 |
+| 32 | 56 018 | 25,5 | 0,90 | 0,30 | 0,20 | 1,41 |
+| 48 | 29 563 | 33,1 | 0,90 | 0,27 | 0,20 | 1,66 |
+| 96 | 8 217 | 64,0 | 0,89 | 0,24 | 0,19 | 1,42 |
+| 192 | 3 008 | 107,3 | 0,87 | 0,21 | 0,18 | 0,99 |
+
+Comparação direta com a captura do Moodle, para `N_win` = 48:
+
+| | Moodle (5,18 GHz) | Pluto (2,437 GHz) |
+|---|---:|---:|
+| nº de patamares | 12 531 | 29 563 |
+| largura média (amostras) | 28,7 | 33,1 |
+| `c` médio nos patamares | 0,92 | 0,90 |
+| `c` médio fora dos patamares | 0,16 | 0,27 |
+| desvio-padrão fora | 0,13 | 0,20 |
+| máximo fora | 2,17 | 1,66 |
+
+Leitura dos resultados (as curvas são lidas do gráfico, valores aproximados):
+
+- **Há tráfego OFDM no canal 6.** O `c[n]` sobe de ≈ 0,05 para ≈ 0,8 cerca de 60
+  amostras (3 µs) depois do início de uma trama e mantém-se entre ≈ 0,55 e 0,75
+  durante ≈ 390 amostras (≈ 20 µs) antes de descer. É a mesma assinatura do
+  preâmbulo curto da captura do Moodle (secção 5.2), agora com uma antena que
+  nem sequer está sintonizada no canal: o Pluto apanha as redes vizinhas.
+- **O piso é mais alto.** `c` fora dos patamares passa de ≈ 0,16 (Moodle) para
+  ≈ 0,27, com desvio-padrão de 0,20 em vez de 0,13. O limiar 0,8 fica a 2,6 σ
+  desse piso (no Moodle ficava a 4,9 σ), por isso os 29 563 patamares incluem
+  muito mais falsos positivos do que a contagem sugere — e a média nos
+  patamares (0,90) sai inflada pelos picos de ruído acima de 1, enquanto o
+  patamar verdadeiro da trama, no zoom, anda nos 0,6–0,75.
+- **Contribui para o piso:** o ganho de 40 dB (4 dos 10 lotes saturaram o ADC,
+  0,08–0,17 % das amostras — ver [Pluto §10](Pluto.md#10-limitações)), o ruído
+  do próprio ADC e um canal 2,4 GHz cheio.
+- **O patamar é mais baixo e irregular do que no loopback** (0,98), como se
+  espera de um transmissor independente: CFO, erro de relógio e multipercurso
+  da sala estragam a repetição exata de 16 amostras.
+- **O efeito de `N_win` mantém-se** (conclusão 2): 8 é ruidoso e fragmenta
+  (278 151 patamares de 12,9 amostras), 192 sobe devagar e nunca chega a 0,8
+  nesta captura; 48 continua a ser o equilíbrio. A descida do número de
+  patamares com `N_win` é mais suave do que no Moodle (93× de 8 para 192, contra
+  428×), coerente com um piso mais alto.
+- **O patamar longo continua por explicar.** Aqui dura ≈ 390 amostras, muito
+  mais do que as 160 do STS; é o mesmo ponto em aberto da secção 6, agora também
+  observado fora do Moodle.
+
+O que falta para fechar o ciclo: repetir com **antena de 2,4 GHz** e `--gain 30`
+(o piso deve descer e o número de patamares com ele), varrer o limiar
+(`--threshold 0.5`, `0.9`) e, por fim, passar uma destas capturas pelo
+`projeto.grc` para ver quantas tramas chegam ao `.pcap`.
+
 ## 6. Conclusões
 
 1. **A deteção por autocorrelação funciona.** Com lag 16 e `N_win` = 48, `c[n]` passa de ≈ 0,05 (ruído) para ≈ 0,98 (patamar) quando começa a trama, como na Fig. 2 do paper.
@@ -124,6 +203,13 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 3. **O número de patamares não é o número de tramas.** O número de patamares desce quase em proporção inversa a `N_win`: o mesmo sinal produz 266 900 patamares com N=8 e 624 com N=192. Por isso, parte das deteções é fragmentação do mesmo preâmbulo ou falsos positivos.
 4. **`c[n]` pode ser maior que 1.** O máximo fora dos patamares chega a 2–7 e a média nos patamares é > 1 para N=8. Isto acontece porque, pela desigualdade de Cauchy–Schwarz, `|a[n]| ≤ √(p[n]·p[n−16])`, e `c[n]` é normalizado apenas por `p[n]`. Quando a energia da janela atual é menor que a da janela 16 amostras antes, o rácio pode passar de 1. **Implicação:** um threshold sobre `c[n]` não é imune a transitórios de energia. Isto liga-se à Semana 2 e à entrada `abs` do `Sync Short`.
 5. **Validação.** O modelo NumPy coincide com o flowgraph (erro 2,9×10⁻⁸), o que permite explorar parâmetros fora do GNU Radio.
+6. **A captura própria confirma as conclusões 1–4** (secção 5.5), com duas
+diferenças que vêm do recetor e não do método: piso de ruído 1,7× mais alto
+(0,27 contra 0,16) e patamar mais baixo e irregular (0,6–0,75 no zoom), porque
+agora o transmissor é independente (CFO, relógio, multipercurso) e o ganho de
+40 dB já satura o ADC em 4 dos 10 lotes. O limiar 0,8 deixa de estar folgado
+(2,6 σ acima do piso) e a contagem de patamares passa a sobrestimar ainda mais
+o número de tramas.
 
 ### Pontos em aberto (para Semanas 2 e 3)
 
@@ -153,6 +239,10 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
   filtros causais e o `File Sink` grava a sequência tal como sai do `Divide`; por
   isso o script procura o desfasamento em ±64 amostras antes de calcular o erro,
   em vez de assumir zero (nesta captura deu 0).
+- **Milhares de patamares numa captura do ar.** Não são milhares de tramas: com
+  um piso alto (ganho a mais, canal cheio), o limiar 0,8 fica a poucos desvios-
+padrão do ruído e cada pico conta como patamar. Vê a secção 5.5 e baixa o
+  ganho antes de comparar contagens.
 - **Só aparece 1 s de captura.** O `--max-samples` vale 20 M por omissão (1 s a 20
   MSPS, 160 MB em memória). Aumentar exige RAM; para a estatística de patamares,
   1 s já chega.
@@ -166,8 +256,9 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 - [x] Gráfico equivalente à Fig. 2
 - [x] Efeito de `N_win` explorado
 - [x] Tags da secção 2.1 (confirmar no código)
-- [ ] Repetir com uma captura própria (ADALM-PLUTO) e comparar o piso de ruído e o
-      número de tramas — ver [Pluto](Pluto.md#semana-1)
+- [x] Repetir com uma captura própria (ADALM-PLUTO) e comparar o piso de ruído e o
+      número de tramas — feito com 10 lotes em 2,437 GHz (secção 5.5); falta
+      repetir com antena de 2,4 GHz e `--gain 30`, ver [Pluto](Pluto.md#semana-1)
 
 ## 9. Ficheiros
 
@@ -175,3 +266,4 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 - Flowgraph: `flowgraphs/projeto.grc`, `flowgraphs/projeto.py`
 - Figuras e estatísticas: `results/w1_*.png`, `results/w1_window_stats.csv`
 - Capturas próprias: `scripts/pluto_capture.py` e [Pluto](Pluto.md#semana-1)
+- Captura do Pluto (secção 5.5): `results/pluto/w1_*.png`, `results/pluto/w1_window_stats.csv`

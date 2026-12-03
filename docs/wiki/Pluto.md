@@ -445,12 +445,18 @@ redes vizinhas.
   utilizáveis, e para captar do ar convém baixar o ganho para ~30 dB antes de
   olhar para o `c[n]`. O loopback com as nossas tramas (TX→atenuador→RX) ainda
   não foi gravado — é o que dá bytes conhecidos (FCS verificável).
-- **O que continua por correr:** o `plot_autocorr.py` sobre essas capturas, todo
-  o `pluto_rx.grc` (só validado estruturalmente com `scripts/check_grc.py`, sem
-  GNU Radio nesta bancada) e a cadeia do `projeto.grc` com amostras do Pluto.
-  A conversão `cs16`→`complex64` e o buffer de loopback foram testados com
-  dados sintéticos (três tramas: o `plot_autocorr.py` encontrou os patamares;
-  PSDU de 100 B, FCS `9b70d4f8`, período de 1,16 ms).
+- **O que já correu depois:** o `plot_autocorr.py` sobre essas capturas — os
+  resultados estão na [Semana 1 §5.5](Week-01.md#5-resultados): piso de 0,27
+  (contra 0,16 na captura do Moodle), 29 563 patamares em 1 s e um patamar de
+  0,6–0,75, com tráfego 802.11g visível apesar de a antena não cobrir 2,4 GHz.
+  Isso confirma a leitura de que o ganho de 40 dB está alto: para comparar
+  contagens com a captura do Moodle, repete com `--gain 30`.
+- **O que continua por correr:** todo o `pluto_rx.grc` (só validado
+  estruturalmente com `scripts/check_grc.py`, sem GNU Radio nesta bancada) e a
+  cadeia do `projeto.grc` com amostras do Pluto. A conversão `cs16`→`complex64`
+  e o buffer de loopback foram testados com dados sintéticos (três tramas: o
+  `plot_autocorr.py` encontrou os patamares; PSDU de 100 B, FCS `9b70d4f8`,
+  período de 1,16 ms).
 - **USB 2.0**: 20 MSPS contínuo não é possível sem perdas. As capturas são
   janelas de 1–2 ms; para uma trama longa (1500 B ≈ 2,4 ms) pode ser preciso
   apanhá-la em duas tentativas.
