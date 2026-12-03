@@ -56,7 +56,11 @@ def load_adi():
     try:
         import adi  # noqa: F401
     except ImportError:
-        die("falta o pyadi-iio: pip install pyadi-iio  (e 'sudo apt install libiio0 libiio-utils')")
+        die("falta o pyadi-iio no python3 que estás a usar.\n"
+            "       Num venv:  python3 -m venv .venv && source .venv/bin/activate\n"
+            "                  pip install pyadi-iio numpy matplotlib\n"
+            "       O pylibiio vem com o pyadi-iio; à parte só a libiio do sistema:\n"
+            "       sudo apt install libiio0 libiio-utils")
     return adi
 
 

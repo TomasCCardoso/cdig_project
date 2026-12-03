@@ -42,12 +42,33 @@ Três consequências práticas que valem mais do que qualquer teoria:
 
 ## 2. Instalar e verificar
 
+A biblioteca do sistema é a que fala com o Pluto; o Python dos scripts vive num
+ambiente próprio (nunca `sudo pip`: no Ubuntu 24.04 o Python do sistema recusa
+instalações fora de um venv).
+
 ```bash
 sudo apt install libiio-utils libiio0        # iio_info, iio_attr, libiio
-pip install pyadi-iio numpy                  # API Python do Pluto
-iio_info -s                                  # lista os Pluto ligados e o URI
-python3 scripts/pluto_capture.py --info      # o mesmo, pela API que vamos usar
+
+cd ~/cdig_project                            # a raiz do projeto
+python3 -m venv .venv                        # o repositório ignora .venv/ (não é .env)
+source .venv/bin/activate                    # o prompt passa a mostrar (.venv)
+pip install --upgrade pip
+pip install pyadi-iio numpy matplotlib pyyaml
 ```
+
+O `pyadi-iio` declara `pylibiio` como dependência e o `pip` instala os dois; o
+que tem de existir à parte é a libiio do sistema (`libiio0`). Com o ambiente
+ativo:
+
+```bash
+python3 -c "import adi, iio; print(adi.__version__)"   # confirma o pyadi-iio
+iio_info -s                                            # lista os Pluto e o URI
+python3 scripts/pluto_capture.py --info                # o mesmo, pela API que usamos
+```
+
+Se aparecer `erro: falta o pyadi-iio`, o `python3` que está a correr o script não
+é o do `.venv`: confirma que o prompt mostra `(.venv)` (reabre o terminal e
+repete o `source .venv/bin/activate`).
 
 O URI por omissão é `ip:192.168.2.1` (a placa de rede virtual do Pluto). Se
 preferires USB direto, usa `--uri usb:` (ou `iio_info -s` para ver o URI
@@ -366,6 +387,7 @@ constelação mais densa continua a descodificar — é o oposto do teste de SNR
 
 | Sintoma | Causa provável | Solução |
 |---|---|---|
+| `falta o pyadi-iio` | o `python3` não é o do venv (ou o venv não existe) | `python3 -m venv .venv && source .venv/bin/activate && pip install pyadi-iio numpy matplotlib` |
 | `não consegui abrir o Pluto` | URI errado, cabo, firmware | `iio_info -s`; `--uri usb:`; ver `dmesg` |
 | `ADC saturado` | ganho a mais com o atenuador | `--gain 20` ou atenuador de 40 dB |
 | Sinal muito fraco no loopback | atenuador a mais ou cabo mal ligado | `--gain 60`, confirma TX/RX nas portas certas |
