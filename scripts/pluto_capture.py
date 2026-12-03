@@ -24,9 +24,9 @@ Requer `pyadi-iio` (e a libiio do sistema):
 Exemplos:
 
     python3 scripts/pluto_capture.py --info
-    python3 scripts/pluto_capture.py --freq 5.18e9 --samples 40000
+    python3 scripts/pluto_capture.py --freq 2437e6 --samples 40000
     python3 scripts/pluto_capture.py --tx-loopback --encoding BPSK_1_2 --repeat 5
-    python3 scripts/pluto_capture.py --from-cs16 /tmp/pluto.cs16 -o captures/pluto_ch36.bin
+    python3 scripts/pluto_capture.py --from-cs16 /tmp/pluto.cs16 -o captures/pluto_2437MHz.bin
 
 Cuidados: o Pluto só garante ~4 MSPS sem perdas pelo USB 2.0. A 20 MSPS
 (necessários para a numeração 802.11a) a captura é fiável apenas nos primeiros
@@ -118,6 +118,25 @@ def save(x: np.ndarray, path: Path) -> None:
 # --------------------------------------------------------------------------- #
 # Trama de loopback
 # --------------------------------------------------------------------------- #
+def lo_range(sdr, channel: str) -> str:
+    """Gama do LO (`frequency_available`) do controlador AD936x, para as mensagens."""
+    try:
+        dev = sdr.ctx.find_device("ad9361-phy")
+        return dev.find_channel(channel, True).attrs["frequency_available"].value
+    except Exception:  # noqa: BLE001 - é só diagnóstico
+        return "?"
+
+
+def lo_error(sdr, freq: float, exc: Exception, what: str = "RX") -> str:
+    """Mensagem para o EINVAL de um LO fora da gama do Pluto."""
+    chan = "altvoltage0" if what == "RX" else "altvoltage1"
+    return (f"o Pluto recusou {freq / 1e6:g} MHz no LO de {what} ({exc})\n"
+            f"       Gama deste Pluto: {lo_range(sdr, chan)}\n"
+            "       O AD9363 de origem sintoniza 325 MHz–3,8 GHz, por isso 5,18 GHz\n"
+            "       (canal 36) só entra com o firmware de gama alargada (70 MHz–6 GHz).\n"
+            "       Em 2,4 GHz: --freq 2437e6 (canal 6) ou --freq 2412e6 (canal 1)")
+
+
 def loopback_buffer(args, fs: int):
     """Uma trama 802.11a + silêncio, para o TX cíclico. Devolve (buffer, meta)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -149,8 +168,9 @@ def main(argv: list[str]) -> int:
                     help=f"URI do Pluto (default {DEFAULT_URI}); o iio_info -s mostra "
                          "as vias, p.ex. usb:1.6.5 ou ip:pluto.local")
     ap.add_argument("--info", action="store_true", help="só listar o contexto e os dispositivos")
-    ap.add_argument("--freq", type=float, default=5.18e9,
-                    help="frequência central do RX em Hz (default 5.18e9 = canal 36)")
+    ap.add_argument("--freq", type=float, default=2437e6,
+                    help="frequência central do RX em Hz (default 2437e6 = canal 6). "
+                         "5.18e9 (canal 36, a do paper) só com firmware de gama alargada")
     ap.add_argument("--tx-freq", type=float, default=None,
                     help="frequência do TX no loopback (default = --freq; um desvio de "
                          "30 kHz cria um CFO residual controlado, útil na Semana 5)")
@@ -166,7 +186,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--repeat", type=int, default=1,
                     help="nº de capturas seguidas (ficheiros _b0, _b1, ...)")
     ap.add_argument("-o", "--output", default=None,
-                    help="ficheiro de saída (default captures/pluto_ch36_20msps.bin)")
+                    help="ficheiro de saída (default captures/pluto_<freq>MHz_<rate>msps.bin)")
     ap.add_argument("--tx-loopback", action="store_true",
                     help="transmite as nossas tramas 802.11a em cíclico e recebe-as")
     ap.add_argument("--loopback", choices=("none", "digital", "rf"), default="none",
@@ -225,7 +245,10 @@ def main(argv: list[str]) -> int:
     if args.seconds:
         samples = int(round(args.seconds * args.rate))
     sdr.sample_rate = int(args.rate)
-    sdr.rx_lo = int(args.freq)
+    try:
+        sdr.rx_lo = int(args.freq)
+    except Exception as exc:  # noqa: BLE001 - EINVAL quando a frequência está fora da gama
+        die(lo_error(sdr, args.freq, exc))
     sdr.rx_rf_bandwidth = int(args.bw or min(args.rate, 20e6))
     sdr.gain_control_mode_chan0 = "manual"
     sdr.rx_hardwaregain_chan0 = float(args.gain)
@@ -245,7 +268,10 @@ def main(argv: list[str]) -> int:
             die(f"este firmware não expõe o loopback ({exc}); usa o cabo com atenuador")
     if args.tx_loopback:
         buf, meta = loopback_buffer(args, int(args.rate))
-        sdr.tx_lo = int(args.tx_freq or args.freq)
+        try:
+            sdr.tx_lo = int(args.tx_freq or args.freq)
+        except Exception as exc:  # noqa: BLE001 - idem para o TX
+            die(lo_error(sdr, args.tx_freq or args.freq, exc, "TX"))
         sdr.tx_rf_bandwidth = int(min(args.rate, 20e6))
         sdr.tx_hardwaregain_chan0 = float(args.tx_gain)
         sdr.tx_cyclic_buffer = True
@@ -255,7 +281,8 @@ def main(argv: list[str]) -> int:
               f"CFO {((args.tx_freq or args.freq) - args.freq) / 1e3:+.1f} kHz")
         print("    (loopback: TX→atenuador→RX; nunca ligues os dois sem atenuador)")
 
-    out = Path(args.output or "captures/pluto_ch36_20msps.bin")
+    out = Path(args.output or
+               f"captures/pluto_{args.freq / 1e6:.0f}MHz_{args.rate / 1e6:g}msps.bin")
 
     # --- captura ------------------------------------------------------------
     try:

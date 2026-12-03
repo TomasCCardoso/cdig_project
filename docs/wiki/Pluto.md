@@ -20,7 +20,7 @@ O que já existe no repositório e é usado aqui:
 | Parâmetro | Valor | Consequência para este projeto |
 |---|---|---|
 | Transceiver | AD9363, 1 TX + 1 RX | um só rádio; TX e RX ao mesmo tempo (full duplex) |
-| Gama de RF | 325 MHz – 3,8 GHz | 5180 MHz (canal 36) está dentro; o balun é otimizado para 2,4 GHz |
+| Gama de RF | 325 MHz – 3,8 GHz | 5180 MHz (canal 36) fica **fora** no firmware de origem: o LO recusa-o com `EINVAL`. Só entra com a gama alargada (70 MHz–6 GHz). Confirma com `iio_attr -u <uri> -c ad9361-phy RX_LO frequency_available` |
 | Banda instantânea | até 20 MHz | 20 MSPS é o máximo **e** é exatamente o que o 802.11a pede |
 | Taxa de amostragem | 61,44 MSPS – 65,1 kSPS | 20 MSPS é possível no ADC |
 | Resolução | 12 bits (ADC e DAC) | fundo de escala ±2047; a conversão do script divide por 2048 |
@@ -104,7 +104,7 @@ Se preferires gravar com o `iio_readdev` ou com um `File Sink` em `short`
 (`cs16`, int16 intercalado), converte depois:
 
 ```bash
-python3 scripts/pluto_capture.py --from-cs16 /tmp/pluto.cs16 -o captures/pluto_ch36.bin
+python3 scripts/pluto_capture.py --from-cs16 /tmp/pluto.cs16 -o captures/pluto_2437MHz.bin
 ```
 
 Tamanhos: 2 ms = 40 000 amostras = 320 kB; 1 s = 20 M amostras = 160 MB. Os
@@ -152,19 +152,19 @@ um router antigo).
    Saída esperada (os números variam):
 
    ```
-   RX: 5.1800 GHz, 20 MSps, bw 20 MHz, ganho 30 dB, buffer 40000 amostras
+   RX: 2.4370 GHz, 20 MSps, bw 20 MHz, ganho 40 dB, buffer 40000 amostras
    TX: BPSK_1_2, PSDU 100 B, FCS 9b70d4f8, periodo 23200 amostras (1.16 ms), CFO +0.0 kHz
        (loopback: TX→atenuador→RX; nunca ligues os dois sem atenuador)
    [b0] 40000 amostras (2.00 ms @ 20 Msps)
      pico=0.4xx  rms=0.0xx  saturado=0.00%  DC=... 
      |x| médio: primeiro décimo=...  último décimo=...
-     -> captures/pluto_ch36_20msps_b0.bin  (0.32 MB, complex64)
+     -> captures/pluto_2437MHz_20msps_b0.bin  (0.32 MB, complex64)
    ```
 
 3. **Confirma que a trama está lá**:
 
    ```bash
-   python3 scripts/plot_autocorr.py --samples captures/pluto_ch36_20msps_b0.bin \
+   python3 scripts/plot_autocorr.py --samples captures/pluto_2437MHz_20msps_b0.bin \
        --out results/pluto
    ```
 
@@ -200,7 +200,7 @@ Radio 3.10 — não precisas de `gr-iio` à parte), um `Head` que limita a captu
 |---|---|---|
 | `samp_rate` | 20e6 | tem de ser 20 MSPS: é a numeração do 802.11a |
 | `bandwidth` | 20e6 | a banda do paper; o máximo do Pluto é 20 MHz |
-| `freq` | 2437e6 | canal 6 em 2,4 GHz; canal 1 = `2412e6`; para o paper põe `5180e6` (canal 36). `2400e6` não é um canal Wi-Fi |
+| `freq` | 2437e6 | canal 6 em 2,4 GHz; canal 1 = `2412e6`; para o paper põe `5180e6` (canal 36, só com a gama alargada). `2400e6` não é um canal Wi-Fi |
 | `gain` | 40 | ganho manual (0…73 dB); sem AGC, o `c[n]` não é “bombeado” |
 | `n_samples` | 40000 | 2 ms; muito mais e o USB 2.0 perde amostras |
 | `out_file` | `captures/pluto_rx.bin` | complex64 intercalado, o formato do projeto |
@@ -286,9 +286,9 @@ se `c[n]` não mostrar patamar, o resto não vai funcionar.
 |---|---|---|---|---|
 | 1 | loopback 100 B, 2 ms, 5 repetições | `--tx-loopback --repeat 5` | `plot_autocorr.py` | patamar ~0,9 por trama, piso baixo |
 | 2 | loopback com silêncio maior | `--tx-loopback --gap-ms 5 --repeat 5` | `plot_autocorr.py --threshold` | o nº de patamares cai com o limiar; 0,5 inventa, 0,95 perde |
-| 3 | loopback com CFO imposto | `--tx-loopback --tx-freq 5.18003e9` | `projeto.grc` (`Tag Debug`) | estimativa ≈ +30 kHz |
+| 3 | loopback com CFO imposto | `--tx-loopback --tx-freq 2.43703e9` | `projeto.grc` (`Tag Debug`) | estimativa ≈ +30 kHz |
 | 4 | AP real (o loopback não tem erro de relógio) | procedimento B | `projeto.grc` + `c[n]` | a fase deriva ao longo da trama; o `.pcap` só tem as curtas |
-| 5 | loopback com CFO residual | `--tx-loopback --tx-freq 5.18004e9` | `projeto.grc` (`const_sink`) | a constelação de entrada roda, a de saída não |
+| 5 | loopback com CFO residual | `--tx-loopback --tx-freq 2.43704e9` | `projeto.grc` (`const_sink`) | a constelação de entrada roda, a de saída não |
 | 6 | AP real (multipercurso da sala) | procedimento B | `projeto.grc` com `chan_est` LS e STA | constelação utilizável; compara os dois algoritmos |
 | 7 | loopback 100 B e 1500 B | `--tx-loopback --psdu-len 100` | `projeto.grc` → `.pcap` | LENGTH e FCS iguais aos esperados |
 
@@ -326,9 +326,9 @@ exatamente o falso positivo que a página mede em simulação. E o `Tag Debug` n
 ### Semana 3
 
 Aqui o loopback é melhor do que um AP, porque sabes qual é o desvio: põe
-`--tx-freq 5.18003e9` e ficas com +30 kHz exatos entre TX e RX.
+`--tx-freq 2.43703e9` e ficas com +30 kHz exatos entre TX e RX.
 
-1. Grava: `python3 scripts/pluto_capture.py --tx-loopback --tx-freq 5.18003e9`.
+1. Grava: `python3 scripts/pluto_capture.py --tx-loopback --tx-freq 2.43703e9`.
 2. Abre o `projeto.grc`, aponta o `File Source` para o `.bin` e liga um `Tag Debug`
    à saída do `wifi_sync_long`.
 3. A tag `wifi_start` do `sync_long` é o resíduo em rad/amostra; converte:
@@ -358,7 +358,7 @@ tag `wifi_start` dá-te o início da trama para localizares a STF no gráfico de
 
 ### Semana 5
 
-Com `--tx-freq 5.18004e9` (40 kHz de CFO residual) e o `.grc` do projeto:
+Com `--tx-freq 2.43704e9` (40 kHz de CFO residual) e o `.grc` do projeto:
 
 - a constelação **de entrada** do equalizador roda símbolo a símbolo;
 - a constelação **de saída** (porta `symbols` → `pdu_to_tagged_stream` →
@@ -399,6 +399,7 @@ constelação mais densa continua a descodificar — é o oposto do teste de SNR
 |---|---|---|
 | `falta o pyadi-iio` | o `python3` não é o do venv (ou o venv não existe) | `python3 -m venv .venv && source .venv/bin/activate && pip install pyadi-iio numpy matplotlib` |
 | `libiio version 1.x required, found version 0` | o `pip` instalou `pylibiio` 1.x e o sistema tem libiio 0.26 | `pip install "pylibiio<1"` |
+| `[Errno 22] Invalid argument` ao pôr o LO | frequência fora da gama do AD9363 (325 MHz–3,8 GHz); 5,18 GHz pede firmware de gama alargada | `--freq 2437e6`; o erro mostra agora o `frequency_available` do aparelho |
 | `não consegui abrir o Pluto` | URI errado, cabo, firmware | `iio_info -s`; `--uri usb:`; ver `dmesg` |
 | `ADC saturado` | ganho a mais com o atenuador | `--gain 20` ou atenuador de 40 dB |
 | Sinal muito fraco no loopback | atenuador a mais ou cabo mal ligado | `--gain 60`, confirma TX/RX nas portas certas |
