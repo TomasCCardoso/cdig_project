@@ -81,6 +81,8 @@ ALLOWED_NAMES = {
     # gnuradio.fft e é usado nas janelas do FFT; `auto`/`manual`/`input` são
     # literais das opções do bloco Throttle.
     "window", "auto", "manual", "input", "output",
+    # atributos de módulo e builtins que o código gerado pode usar em expressões
+    "__import__", "__file__", "__name__", "__doc__",
 }
 
 # Parâmetros que declaram o número de portas de um bloco (nome -> eixo).

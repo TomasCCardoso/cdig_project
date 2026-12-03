@@ -32,10 +32,10 @@ class pluto_rx(gr.top_block):
         # Variables
         ##################################################
         self.samp_rate = samp_rate = 20e6
-        self.out_file = out_file = "captures/pluto_rx.bin"
+        self.out_file = out_file = __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))), 'captures', 'pluto_rx.bin')
         self.n_samples = n_samples = 40000
         self.gain = gain = 40
-        self.freq = freq = 2400e6
+        self.freq = freq = 2437e6
         self.bandwidth = bandwidth = 20e6
 
         ##################################################
@@ -44,7 +44,7 @@ class pluto_rx(gr.top_block):
 
         self.sink = blocks.file_sink(gr.sizeof_gr_complex*1, out_file, False)
         self.sink.set_unbuffered(False)
-        self.pluto = iio.fmcomms2_source_fc32('192.168.2.1' if '192.168.2.1' else iio.get_pluto_uri(), [True, True], 32768)
+        self.pluto = iio.fmcomms2_source_fc32('' if '' else iio.get_pluto_uri(), [True, True], 32768)
         self.pluto.set_len_tag_key("packet_len")
         self.pluto.set_frequency(int(freq))
         self.pluto.set_samplerate(int(samp_rate))

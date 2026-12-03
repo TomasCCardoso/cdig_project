@@ -80,6 +80,12 @@ nem prova que o flowgraph corre.
   primeiro (`python3 scripts/pluto_capture.py --from-cs16`).
 - **A captura não é de 20 MSPS.** Toda a numeração do 802.11a — lag 16, FFT 64,
   prefixo 16 — assume 20 MSPS. A outra taxa o `Sync Short` não encontra nada.
+- **`file_sink_base :error: [::open] …: No such file or directory` (ou `can't
+  open file`).** O GRC corre o `.py` com o *working directory* em `flowgraphs/`,
+  não na raiz: um caminho relativo como `captures/x.bin` vai parar a
+  `flowgraphs/captures/`. Usa um caminho absoluto (é o que o
+  [`pluto_rx.grc`](../../flowgraphs/pluto_rx.grc) faz, calculado a partir do
+  próprio script) ou cria a pasta que o caminho relativo implica.
 - **O `Throttle` a 200 kS/s.** Era um dos problemas encontrados na Semana 1
   (secção 4): estrangula o flowgraph a 1 % da taxa e muda o que se vê no tempo.
 - **O `Socket PDU` não dá um `.pcap` directamente.** O que sai é a serialização

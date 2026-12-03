@@ -169,7 +169,7 @@ Radio 3.10 — não precisas de `gr-iio` à parte), um `Head` que limita a captu
 |---|---|---|
 | `samp_rate` | 20e6 | tem de ser 20 MSPS: é a numeração do 802.11a |
 | `bandwidth` | 20e6 | a banda do paper; o máximo do Pluto é 20 MHz |
-| `freq` | 2437e6 | canal 6 em 2,4 GHz; para o paper põe `5180e6` (canal 36) |
+| `freq` | 2437e6 | canal 6 em 2,4 GHz; canal 1 = `2412e6`; para o paper põe `5180e6` (canal 36). `2400e6` não é um canal Wi-Fi |
 | `gain` | 40 | ganho manual (0…73 dB); sem AGC, o `c[n]` não é “bombeado” |
 | `n_samples` | 40000 | 2 ms; muito mais e o USB 2.0 perde amostras |
 | `out_file` | `captures/pluto_rx.bin` | complex64 intercalado, o formato do projeto |
@@ -183,6 +183,22 @@ O `uri` fica vazio de propósito: o bloco descobre o Pluto sozinho
 Corre com F6. Quando o `Head` chega às `n_samples` deixa de consumir e o
 flowgraph fica parado — o ficheiro já está escrito; para com F7. O GRC gera o
 `flowgraphs/pluto_rx.py` (Generate), que podes correr à mão.
+
+**Cuidado com os caminhos relativos.** O GRC corre o `.py` com o *working
+directory* em `flowgraphs/`, não na raiz do projeto. Um `captures/pluto_rx.bin`
+relativo vai parar a `flowgraphs/captures/` e o `File Sink` rebenta com:
+
+```text
+file_sink_base :error: [::open] captures/pluto_rx.bin: No such file or directory
+RuntimeError: can't open file
+```
+
+Por isso a variável `out_file` é um caminho absoluto calculado a partir do
+próprio script (`os.path.abspath(__file__)`), que funciona quer corras pelo GRC
+quer `python3 flowgraphs/pluto_rx.py` da raiz. Se preferires um caminho à mão,
+escreve o absoluto (`/home/…/cdig_project/captures/pluto_rx.bin`) e garante que
+a pasta existe: `mkdir -p captures`. O mesmo cuidado vale para o `File Source`
+do `projeto.grc`.
 
 ## 6. Procedimento B — um AP real no canal 36
 
