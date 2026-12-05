@@ -37,6 +37,13 @@ fica limpo para os `grep` de `amostras lidas`/`n_plateaus` usados nos relatório
 Com `--repeat` e `--samples` pequenos o total é muito menor do que o limite; ele
 é um travão, não um objetivo.
 
+Uma captura maior do que o bloco (`--buffer`, default 2,4 M amostras) é lida em
+vários `sdr.rx()` e escrita à medida que chega: o kernel limita o buffer IIO ao
+`max_block_size` do módulo `industrialio_buffer_dma` (16 MiB de omissão, ou seja
+4,19 M amostras I/Q int16). Pedir um bloco maior dá `OSError: [Errno 27] File too
+large` (EFBIG); o script reduz o bloco a metade e avisa. Entre blocos o fluxo não
+é contínuo — a cadência do USB 2.0 não garante amostras sem falhas na junção.
+
 Cuidados: o Pluto só garante ~4 MSPS sem perdas pelo USB 2.0. A 20 MSPS
 (necessários para a numeração 802.11a) a captura é fiável apenas nos primeiros
 milhares de amostras — usa capturas curtas (`--samples 40000` = 2 ms) e repete.
@@ -46,6 +53,7 @@ Nunca ligues o TX ao RX sem um atenuador de pelo menos 20 dB (30 dB é o seguro)
 from __future__ import annotations
 
 import argparse
+import errno
 import sys
 import time
 from pathlib import Path
@@ -57,6 +65,10 @@ ADC_FULL_SCALE = 2048.0   # ADC de 12 bits: -2048..2047
 BYTES_PER_SAMPLE = 8      # complex64 gravado (2 × float32)
 CHUNK_SAMPLES = 1 << 18   # 262 144 amostras = 2 MiB por bloco de escrita
 MB = 1_000_000            # o mesmo /1e6 das mensagens de tamanho
+# o kernel limita o buffer IIO a max_block_size (16 MiB de omissão); 4 bytes por
+# amostra I/Q int16 dá 4,19 M amostras, e 2,4 M é o que já se usou com sucesso
+BUFFER_MAX = 2_400_000
+BUFFER_MIN = 4096         # abaixo disto nem vale a pena tentar outro bloco
 
 DEFAULT_URI = "ip:192.168.2.1"
 
@@ -97,29 +109,82 @@ def to_complex64(x: np.ndarray, scale: float = ADC_FULL_SCALE) -> np.ndarray:
     return (x.astype(np.complex64) / np.float32(scale)).astype(np.complex64)
 
 
+def sample_bytes(x: np.ndarray) -> memoryview:
+    """Vista em bytes (sem cópia) de um bloco contíguo de complex64."""
+    return memoryview(np.ascontiguousarray(x, dtype=np.complex64)).cast("B")
+
+
+class CaptureStats:
+    """Estatísticas de uma captura, acumuladas à medida que chegam os blocos.
+
+    Uma captura maior do que o `--buffer` chega em pedaços, por isso o
+    `describe` já não vê a captura toda de uma vez. Os campos, o texto impresso e
+    os avisos são os mesmos de antes; "primeiro/último décimo" referem-se aos
+    primeiros e últimos 10 % das amostras da captura.
+    """
+
+    def __init__(self, total: int, label: str = ""):
+        self.label = label
+        self.n = 0
+        self.peak = 0.0
+        self.sumsq = 0.0
+        self.dc_re = 0.0
+        self.dc_im = 0.0
+        self.clipped = 0
+        self.win = max(total // 10, 1)      # largura do décimo
+        self.head_sum = 0.0
+        self.head_n = 0
+        self.tail = np.empty(0, dtype=np.complex64)
+
+    def add(self, x: np.ndarray) -> None:
+        if not len(x):
+            return
+        mag = np.abs(x)
+        self.peak = max(self.peak, float(mag.max()))
+        self.sumsq += float(np.sum(mag.astype(np.float64) ** 2))
+        self.dc_re += float(np.sum(x.real, dtype=np.float64))
+        self.dc_im += float(np.sum(x.imag, dtype=np.float64))
+        self.clipped += int(np.count_nonzero(mag >= 0.999))
+        if self.head_n < self.win:
+            k = min(self.win - self.head_n, len(mag))
+            self.head_sum += float(np.sum(mag[:k], dtype=np.float64))
+            self.head_n += k
+        if len(x) >= self.win:
+            self.tail = np.array(x[-self.win:], dtype=np.complex64)
+        else:
+            self.tail = np.concatenate([self.tail, x])[-self.win:]
+        self.n += len(x)
+
+    def report(self) -> dict:
+        n = self.n
+        peak = self.peak
+        rms = float(np.sqrt(self.sumsq / n)) if n else 0.0
+        head = self.head_sum / self.head_n if self.head_n else 0.0
+        tail = float(np.mean(np.abs(self.tail))) if len(self.tail) else 0.0
+        dc = float(np.hypot(self.dc_re, self.dc_im)) / n if n else 0.0
+        clipped = self.clipped / n * 100 if n else 0.0
+        stats = {"n": n, "peak": peak, "rms": rms, "clipped_pct": clipped,
+                 "dc": dc, "head": head, "tail": tail}
+        tag = f"[{self.label}] " if self.label else ""
+        print(f"{tag}{n} amostras ({n / FS_80211A * 1e3:.2f} ms @ 20 Msps)")
+        print(f"  pico={peak:.3f}  rms={rms:.3f}  "
+              f"saturado={clipped:.2f}%  DC={dc:.4f} "
+              f"({20 * np.log10(max(dc, 1e-12) / max(rms, 1e-12)):.1f} dBc)")
+        if peak >= 0.999:
+            print("  aviso: há amostras no fundo de escala (ADC saturado) — baixa o ganho do RX")
+        if clipped > 0.1:
+            print("  aviso: saturação em mais de 0,1% das amostras")
+        if rms < 0.002:
+            print("  aviso: sinal muito fraco — sobe o ganho do RX ou confirma a antena/porta")
+        print(f"  |x| médio: primeiro décimo={head:.3f}  último décimo={tail:.3f}")
+        return stats
+
+
 def describe(x: np.ndarray, label: str = "") -> dict:
-    """Estatísticas que dizem se a captura serve (clipping, DC, potência)."""
-    n = len(x)
-    mag = np.abs(x)
-    peak, rms = float(mag.max()), float(np.sqrt(np.mean(mag ** 2)))
-    th = max(n // 10, 1)
-    head, tail = float(np.mean(mag[:th])), float(np.mean(mag[-th:]))
-    dc = float(np.abs(np.mean(x)))
-    clipped = float(np.mean(mag >= 0.999)) * 100
-    stats = {"n": n, "peak": peak, "rms": rms, "clipped_pct": clipped,
-             "dc": dc, "head": head, "tail": tail}
-    tag = f"[{label}] " if label else ""
-    print(f"{tag}{n} amostras ({n / FS_80211A * 1e3:.2f} ms @ 20 Msps)")
-    print(f"  pico={peak:.3f}  rms={rms:.3f}  "
-          f"saturado={clipped:.2f}%  DC={dc:.4f} ({20 * np.log10(max(dc, 1e-12) / max(rms, 1e-12)):.1f} dBc)")
-    if peak >= 0.999:
-        print("  aviso: há amostras no fundo de escala (ADC saturado) — baixa o ganho do RX")
-    if clipped > 0.1:
-        print("  aviso: saturação em mais de 0,1% das amostras")
-    if rms < 0.002:
-        print("  aviso: sinal muito fraco — sobe o ganho do RX ou confirma a antena/porta")
-    print(f"  |x| médio: primeiro décimo={head:.3f}  último décimo={tail:.3f}")
-    return stats
+    """Estatísticas de uma captura já em memória (atalho para `CaptureStats`)."""
+    st = CaptureStats(len(x), label)
+    st.add(x)
+    return st.report()
 
 
 class Progress:
@@ -171,7 +236,7 @@ def save(x: np.ndarray, path: Path, progress: Progress | None = None) -> int:
     x = np.ascontiguousarray(x, dtype=np.complex64)
     with open(path, "wb") as fh:
         for i in range(0, len(x), CHUNK_SAMPLES):
-            block = memoryview(x[i:i + CHUNK_SAMPLES]).cast("B")
+            block = sample_bytes(x[i:i + CHUNK_SAMPLES])
             fh.write(block)
             if progress:
                 progress.add(len(block))
@@ -251,6 +316,11 @@ def main(argv: list[str]) -> int:
                     help="alternativa a --samples, em segundos")
     ap.add_argument("--repeat", type=int, default=1,
                     help="nº de capturas seguidas (ficheiros _b0, _b1, ...)")
+    ap.add_argument("--buffer", type=int, default=None,
+                    help=f"amostras por leitura do Pluto (default {BUFFER_MAX}, ou a captura "
+                         "inteira se for menor). O kernel limita o buffer IIO a 16 MiB = "
+                         "4,19 M amostras I/Q int16; acima disso dá EFBIG. Capturas maiores "
+                         "são lidas em blocos (fluxo não contínuo entre eles)")
     ap.add_argument("--max-size-mb", type=float, default=500.0,
                     help="limite total de dados gravados nesta execução, em MB "
                          "(default 500; 0 = sem limite). A 20 MSPS 500 MB = 3,1 s; "
@@ -327,10 +397,16 @@ def main(argv: list[str]) -> int:
     sdr.gain_control_mode_chan0 = "manual"
     sdr.rx_hardwaregain_chan0 = float(args.gain)
     sdr.rx_enabled_channels = [0]
-    sdr.rx_buffer_size = samples
+    # um `sdr.rx()` só pode pedir até ao `max_block_size` do kernel (16 MiB), por
+    # isso a captura é dividida em blocos; pedir `--samples 60000000` num só
+    # buffer dá `OSError: [Errno 27] File too large`
+    block = min(args.buffer or BUFFER_MAX, samples)
+    sdr.rx_buffer_size = block
     print(f"RX: {args.freq / 1e9:.4f} GHz, {args.rate / 1e6:g} MSps, "
           f"bw {sdr.rx_rf_bandwidth / 1e6:g} MHz, ganho {sdr.rx_hardwaregain_chan0:g} dB, "
-          f"buffer {samples} amostras")
+          f"bloco {block} amostras"
+          + (f" x {-(-samples // block)} (captura {samples} = "
+             f"{samples / args.rate * 1e3:.1f} ms)" if block < samples else ""))
 
     # --- TX opcional (full duplex) -----------------------------------------
     meta = None
@@ -376,30 +452,65 @@ def main(argv: list[str]) -> int:
     progress = Progress(budget)
     n_files = 0
     stopped = ""
+    if block < samples:
+        print(f"a captura é lida em blocos de {block} amostras "
+              f"({block * 4 / 2 ** 20:.1f} MiB I/Q) e escrita à medida que chega; "
+              "entre blocos o fluxo pode ter falhas (não é contínuo)")
     try:
         for k in range(args.repeat):
             if budget and progress.written >= budget:
                 stopped = f"limite de {args.max_size_mb:g} MB atingido"
                 print(f"{stopped}: paro após {k} de {args.repeat} capturas", file=sys.stderr)
                 break
-            x = to_complex64(sdr.rx())
-            label = f"b{k}" if args.repeat > 1 else ""
+            want = samples
             if budget and progress.written + per_capture > budget:
-                n_fit = (budget - progress.written) // BYTES_PER_SAMPLE
-                if n_fit <= 0:
+                want = (budget - progress.written) // BYTES_PER_SAMPLE
+                if want <= 0:
                     stopped = f"limite de {args.max_size_mb:g} MB atingido"
                     break
                 print(f"aviso: a captura {k} não cabe no limite de {args.max_size_mb:g} MB: "
-                      f"grava {n_fit} de {samples} amostras "
-                      f"({n_fit / args.rate * 1e3:.1f} ms) e termina", file=sys.stderr)
-                x = x[:n_fit]
+                      f"grava {want} de {samples} amostras "
+                      f"({want / args.rate * 1e3:.1f} ms) e termina", file=sys.stderr)
                 stopped = f"limite de {args.max_size_mb:g} MB atingido (última captura truncada)"
-            describe(x, label)
+            label = f"b{k}" if args.repeat > 1 else ""
             if args.repeat > 1:
                 f = out.with_name(f"{out.stem}_b{k}{out.suffix}")
             else:
                 f = out
-            save(x, f, progress)
+            f.parent.mkdir(parents=True, exist_ok=True)
+            acc = CaptureStats(want, label)
+            with open(f, "wb") as fh:
+                left = want
+                while left > 0:
+                    take = min(block, left)
+                    while True:
+                        try:
+                            sdr.rx_buffer_size = take
+                            x = to_complex64(sdr.rx())
+                            break
+                        except OSError as exc:
+                            # EFBIG = buffer maior do que o `max_block_size` do kernel
+                            if exc.errno == errno.EFBIG and take > BUFFER_MIN:
+                                bad, block = take, max(take // 2, BUFFER_MIN)
+                                take = min(block, left)
+                                print(f"aviso: o kernel recusou um buffer de {bad} amostras "
+                                      f"(EFBIG); passo a blocos de {block} "
+                                      f"({block * 4 / 2 ** 20:.1f} MiB I/Q)", file=sys.stderr)
+                                continue
+                            extra = (f"\n       Foi o EFBIG do `max_block_size` do kernel "
+                                     f"(16 MiB = 4,19 M amostras); tenta --buffer "
+                                     f"{max(take // 4, BUFFER_MIN)}"
+                                     if exc.errno == errno.EFBIG else "")
+                            die(f"o Pluto abortou a leitura de {take} amostras ({exc})\n"
+                                f"       Gama/ganho ok? vê `dmesg | tail` no Pluto se estiveres "
+                                f"por ssh (192.168.2.1){extra}")
+                    acc.add(x)
+                    fh.write(sample_bytes(x))
+                    progress.add(x.nbytes)
+                    left -= take
+            progress.end_file()
+            acc.report()
+            print(f"  -> {f}  ({f.stat().st_size / 1e6:.2f} MB, complex64)")
             n_files += 1
             if stopped:
                 break
