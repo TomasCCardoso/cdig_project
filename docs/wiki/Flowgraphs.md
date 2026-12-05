@@ -90,7 +90,9 @@ nem prova que o flowgraph corre.
   (secção 4): estrangula o flowgraph a 1 % da taxa e muda o que se vê no tempo.
 - **O `Socket PDU` não dá um `.pcap` directamente.** O que sai é a serialização
   `pmt` do PDU, com metadados; para abrir no Wireshark é preciso converter ou
-  usar o `wireshark_connector` do `gr-foo`.
+  usar o `wireshark_connector` do `gr-foo`. Para não trazer essa dependência,
+  este projeto tem o bloco `wifi_pcap_sink`: põe-se depois do `parse_mac` e
+  escreve o `.pcap` — ver [Novo-bloco](Novo-bloco.md).
 - **Nenhuma trama chega ao MAC.** Antes de mais, confirma que o `c[n]` tem
   patamares: se a deteção falha, o resto da cadeia nunca arranca. Depois olha
   para o limiar do `Sync Short` (Semana 2).

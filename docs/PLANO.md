@@ -14,7 +14,7 @@
 | 5 | Correção de fase (sec. 2.5) | Pilotos e regressão linear | [x] |
 | 6 | Equalização e Signal Field (sec. 2.6-2.7) | Descodificar o SIGNAL | [x] |
 | 7 | Payload: demod, deinterleaving, descrambling (sec. 2.8) | PSDU byte a byte, FCS, BER e aceitação do CRC; *puncturing* e as 8 taxas | [x] |
-| 8 | Descodificação e AP real (sec. 2.8, 3) | Over the air + Wireshark | [ ] |
+| 8 | Descodificação e AP real (sec. 2.8, 3) | Cabeçalho MAC e IEs, `.pcap` para o Wireshark, caminho over the air na captura | [x] |
 
 ## Hardware e capturas
 
@@ -32,3 +32,6 @@ o módulo a correr sobre ela.
 | Loopback TX→RX com as nossas tramas (FCS conhecido) | [ ] |
 | `pluto_rx.grc` a correr no GNU Radio (só validado com `check_grc.py`) | [ ] |
 | `projeto.grc` sobre uma captura do Pluto (tags e `.pcap`) | [ ] |
+| `.pcap` da cadeia, lido por um descodificador independente | [x] — [Semana 8](wiki/Week-08.md) |
+| Bloco novo de GRC para o `.pcap` (`wifi_pcap_sink`) | [x] construído e validado fora do GRC — [Novo-bloco](wiki/Novo-bloco.md) |
+| Captura do Pluto com um AP e o `.pcap` aberto no Wireshark | [ ] — `w08_mac.py --capture` |

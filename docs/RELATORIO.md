@@ -1,4 +1,4 @@
-# Relatório do trabalho — Semanas 1 a 7
+# Relatório do trabalho — Semanas 1 a 8
 
 Documento de síntese do que foi feito no recetor IEEE 802.11a em GNU Radio
 (`gr-ieee802-11`, Bloessl et al., SRIF'13): o que foi estudado, o que foi medido,
@@ -6,8 +6,8 @@ como se reproduz, o que ficou por confirmar — e um guia prático para repetir
 tudo no GNU Radio.
 
 As páginas detalhadas estão na wiki: [Home](wiki/Home.md) e
-[Semana 1](wiki/Week-01.md) a [Semana 7](wiki/Week-07.md). Este documento é a
-vista de conjunto.
+[Semana 1](wiki/Week-01.md) a [Semana 8](wiki/Week-08.md), mais o bloco novo de
+GRC em [Novo-bloco](wiki/Novo-bloco.md). Este documento é a vista de conjunto.
 
 ---
 
@@ -22,7 +22,7 @@ vista de conjunto.
 | 5 | Correção de fase (sec. 2.5) | `beta`/`er` no código, linearidade com o CFO residual, EVM com e sem correção | [x] |
 | 6 | Equalização e SIGNAL (sec. 2.6–2.7) | Equalizador LS, as 8 taxas descodificadas, canal seletivo, SNR mínima do SIGNAL | [x] |
 | 7 | Payload completo (sec. 2.8) | Descrambling, FCS (CRC-32) e PSDU byte a byte; *puncturing* e as oito taxas; BER e aceitação do CRC por SNR | [x] |
-| 8 | Over the air + Wireshark (sec. 3) | — | [ ] |
+| 8 | Over the air + Wireshark (sec. 3) | Cabeçalho MAC e IEs na cadeia completa, `.pcap` verificado por um descodificador independente, `--capture` para capturas reais, bloco de GRC para o `.pcap` | [x] |
 
 Tudo o que está marcado foi medido **em simulação**, com um modelo NumPy que
 replica o módulo bloco a bloco, sobre a captura do Moodle
@@ -97,6 +97,8 @@ veria com o módulo.
 | `scripts/w06_equalization.py` | Semana 6: SIGNAL das 8 taxas, canal seletivo, SNR mínima |
 | `scripts/w07_payload.py` | Semana 7: PSDU completo, descrambling, FCS, BER e aceitação do CRC |
 | `scripts/w07_puncturing.py` | Puncturing: padrões, invertibilidade, as oito taxas e custo em SNR |
+| `scripts/w08_mac.py` | Semana 8: tramas MAC, `.pcap` para o Wireshark e o caminho over the air |
+| `scripts/check_block.py` | valida um bloco de GRC (`.block.yml` + módulo Python) sem instalar o GRC |
 
 Todos correm com `python3 scripts/<nome>.py` a partir da raiz do repositório e
 escrevem em `results/`. Verificado em 2026-12-01 com numpy 2.5.5 e
@@ -106,9 +108,10 @@ precisa de `captures/Sample1_20MHz_Channel36.bin`).
 
 ### 3.2 Resultados
 
-28 ficheiros em `results/`: 14 figuras e 14 CSVs (`w1_*` a `w7_*`) com os números
-exatos de cada tabela da wiki, mais as figuras e o CSV da captura do Pluto em
-`results/pluto/` (três figuras e um CSV, gerados pelo `plot_autocorr.py`).
+31 ficheiros na raiz de `results/`: 15 figuras, 15 CSVs (`w1_*` a `w8_*`) com os
+números exatos de cada tabela da wiki e um `.pcap` (`w8_frames.pcap`), mais as
+figuras e o CSV da captura do Pluto em `results/pluto/` (três figuras e um CSV,
+gerados pelo `plot_autocorr.py`).
 
 ### 3.3 Documentação
 
@@ -120,10 +123,16 @@ estrutura, as ligações, as portas e as variáveis usadas. As capturas própria
 ADALM-PLUTO, e o que fazer com elas em cada semana estão em
 [Pluto](wiki/Pluto.md).
 
-`docs/wiki/Week-01.md` … `Week-07.md`, uma por semana, no formato já usado:
+`docs/wiki/Week-01.md` … `Week-08.md`, uma por semana, no formato já usado:
 objetivos, mapeamento para o código, experiências com tabelas e figuras, problemas
 e soluções, conclusão, pontos em aberto e checklist. `Home.md` é o índice;
 `docs/PLANO.md` tem o calendário com o estado de cada semana.
+
+O bloco novo de GNU Radio está em `gr-wifi-extra/` e descrito em
+[Novo-bloco](wiki/Novo-bloco.md): `gr-wifi-extra/python/pcap_writer.py` (escrita
+do `.pcap`, sem dependências do GNU Radio), `gr-wifi-extra/python/wifi_pcap_sink.py`
+(o bloco) e `gr-wifi-extra/grc/wifi_pcap_sink.block.yml` (a definição para o
+GRC). Verifica-se sem GNU Radio com `python3 scripts/check_block.py`.
 
 ---
 
@@ -341,6 +350,33 @@ resolvido pelas 20 realizações usadas — as duas curvas sobrepõem-se dentro 
 incerteza — o que fica registado como limitação em
 [Puncturing](wiki/Puncturing.md).
 
+### 5.8 Semana 8 — do PSDU ao MAC e ao `.pcap`
+
+O PSDU passa a ser lido como trama MAC: `Frame Control`, endereços,
+sequência e os IEs de um *beacon*; e o resultado vai para um `.pcap` que o
+Wireshark abre. A 30 dB, um *beacon* de 69 bytes e três tramas de dados de 89
+bytes (LLC/SNAP + IPv4/UDP) chegam com o PSDU byte a byte igual ao transmitido:
+
+| Trama | PSDU | FCS | PSDU igual | Campos do MAC |
+|---|---:|---|---|---|
+| Beacon (SSID `cdig-lab`, canal 36) | 69 B | ok | sim | sim |
+| Data (seq 1–3, UDP 5000→5000) | 89 B | ok | sim | sim |
+
+Em 24 pontos de SNR e 480 tramas, a fração com os campos do MAC iguais aos
+transmitidos é sempre exatamente a fração com FCS ok: o CRC é a porta, e não há
+tramas "meio certas". O `results/w8_frames.pcap` foi lido de volta pelo `scapy`,
+que mostra o mesmo que o Wireshark — SSID, os quatro IEs, endereços, IP/UDP e o
+canal 5180 MHz no radiotap —, o que prova que o ficheiro não se limita a abrir.
+
+![Tramas aceites pelo FCS e tags por captura](../results/w8_snr.png)
+
+Nesta semana há ainda o `--capture`, que faz o mesmo sobre uma captura real
+(deteção SEARCH/COPY, `Sync Long`, SIGNAL, PSDU, FCS) e exporta o que passar o
+CRC: numa captura sintética de 0,7 ms saíram 5 PSDU, 4 aceites e uma deteção
+falsa — um `Block Ack Request` lido de ruído — rejeitada pelo CRC. É o FCS a
+fazer o que a Semana 2 já anunciava. E o bloco de GRC `wifi_pcap_sink`
+([Novo-bloco](wiki/Novo-bloco.md)), que fecha a lacuna do `.pcap` no flowgraph.
+
 ---
 
 ## 6. Problemas e soluções
@@ -400,9 +436,14 @@ correr o `projeto.grc` sobre uma delas e ler as tags.
 | `frame bytes` = LENGTH descodificado | Semana 6 | `Tag Debug` no `frame_equalizer`: `frame bytes` e `encoding` |
 | Inversão dos bits do RATE | Semana 6 | Comparar `encoding` do bloco com a taxa real do pacote (Wireshark) |
 | Número de tags do `Sync Short` | Semana 2 | `Tag Debug` à saída do `Sync Short` na captura |
+| O `.pcap` abre bem no Wireshark | Semana 8 | abrir `results/w8_frames.pcap`, ou o `w8_air.pcap` de uma captura, num PC |
 
-O resto do plano (Semanas 7 e 8) está em `docs/PLANO.md`: payload completo
-(desentrelaçamento, *descrambling*, CRC) e receção over the air com Wireshark.
+As Semanas 7 e 8 fecharam o lado do software: payload completo com CRC e
+puncturing, e o MAC com o `.pcap` para o Wireshark. O que resta precisa de
+hardware e de um AP: correr o `--capture` do `w08_mac.py` sobre uma captura do
+Pluto com tráfego e abrir o `.pcap` no Wireshark; e carregar o bloco
+`wifi_pcap_sink` no GNU Radio ([Novo-bloco](wiki/Novo-bloco.md)). Os estados
+estão em `docs/PLANO.md`.
 
 ---
 

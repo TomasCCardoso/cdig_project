@@ -397,7 +397,7 @@ def ofdm_put(symbols_48, n_bpsc, start_index=0):
 
 
 def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=None,
-               with_fcs=False):
+               with_fcs=False, psdu=None):
     """
     Trama 802.11a completa: STF + LTS + SIGNAL + dados. Devolve samples e metadados.
 
@@ -405,11 +405,19 @@ def make_frame(psdu_len=100, encoding_name="BPSK_1_2", seed=0x5D, rate_field=Non
     `with_fcs=True` os últimos 4 bytes são o CRC-32 do resto (como o `mac.cc`
     e o `append_crc32` do módulo); com `False` (o que as semanas 3 a 6 usaram)
     os bytes são todos payload.
+
+    `psdu=` transmite bytes já construídos (Semana 8: tramas MAC a sério) e o
+    LENGTH passa a ser o tamanho deles; o FCS tem de vir incluído, porque o
+    transmissor de verdade também não o calcula aqui.
     """
     rf, n_bpsc, n_cbps, n_dbps = ENCODINGS[encoding_name]
     if rate_field is not None:
         rf = rate_field
-    if with_fcs:
+    if psdu is not None:
+        psdu = np.frombuffer(bytes(psdu), dtype=np.uint8)
+        psdu_len = len(psdu)
+        payload = psdu[:-4] if with_fcs else psdu
+    elif with_fcs:
         payload = ((np.arange(psdu_len - 4) * 37 + 11) % 256).astype(np.uint8)
         psdu = np.frombuffer(append_fcs(payload.tobytes()), dtype=np.uint8)
     else:

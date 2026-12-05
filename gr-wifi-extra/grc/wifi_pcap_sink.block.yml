@@ -1,0 +1,50 @@
+id: wifi_pcap_sink
+label: WiFi PCAP sink
+category: '[wifi_extra]'
+flags: [ python ]
+
+parameters:
+-   id: file
+    label: File
+    dtype: file_save
+    default: frames.pcap
+-   id: channel_freq
+    label: Channel (Hz)
+    dtype: real
+    default: 5.18e9
+-   id: strip_fcs
+    label: Strip FCS
+    dtype: bool
+    default: 'False'
+    options: ['True', 'False']
+    option_labels: ['Yes', 'No']
+-   id: append
+    label: Append
+    dtype: bool
+    default: 'False'
+    options: ['True', 'False']
+    option_labels: ['Yes', 'No']
+
+inputs:
+-   domain: message
+    id: in
+    optional: true
+
+outputs: []
+
+templates:
+    imports: from gnuradio import wifi_extra
+    make: wifi_extra.wifi_pcap_sink(${file}, ${channel_freq}, ${strip_fcs}, ${append})
+
+documentation: |-
+    Escreve as tramas MAC que chegam ao porto de mensagens `in` num ficheiro
+    `.pcap` com radiotap (canal e OFDM), que o Wireshark abre como 802.11.
+
+    Ligar depois do `ieee802_11_parse_mac`: esse bloco já entrega a trama sem
+    os 4 bytes do FCS, por isso `Strip FCS` fica em `No` (liga só se o teu PDU
+    ainda trouxer o FCS).
+
+    O `.pcap` é escrito à medida que as tramas chegam; no fim do flowgraph o
+    bloco imprime o total. Ver `docs/wiki/Novo-bloco.md`.
+
+file_format: 1

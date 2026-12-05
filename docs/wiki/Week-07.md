@@ -191,8 +191,11 @@ As medições desta página são todas de taxa 1/2. O *puncturing*, que dá as t
 ### Pontos em aberto (para a Semana 8)
 
 - ~~Implementar *puncturing* e *depuncturing*~~ — feito, ver [Puncturing](Puncturing.md).
-- Receber over the air e comparar o PSDU com o que o Wireshark mostra.
-- Descodificar o cabeçalho MAC (endereços, tipo, sequência) a partir do PSDU.
+- ~~Descodificar o cabeçalho MAC (endereços, tipo, sequência) a partir do PSDU~~
+  — feito, com o `.pcap` para o Wireshark: ver [Semana 8](Week-08.md).
+- Receber over the air e comparar o PSDU com o que o Wireshark mostra — o
+  caminho está pronto (`scripts/w08_mac.py --capture`); falta uma captura com um
+  AP a transmitir.
 
 ## 10. Ficheiros
 
