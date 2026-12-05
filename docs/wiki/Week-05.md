@@ -70,9 +70,9 @@ Parte-se dos símbolos já alinhados e aplica-se um CFO residual conhecido (o qu
 
 Leitura:
 
-- `beta` cresce **linearmente** com o índice do símbolo e a inclinação corresponde a `2π·Δf·n·80/Fs` (linha tracejada). Aos 3 kHz são 4,6° por símbolo; aos 30 kHz, 46° por símbolo.
+- `beta` cresce **linearmente** com o índice do símbolo e a inclinação corresponde a `2π·Δf·n·80/Fs` (linha tracejada). Aos 3 kHz são ≈4,3° por símbolo (`2π·3000·80/20e6`); os 161,6° acumulados no fim da trama correspondem a ~37 símbolos. Aos 30 kHz, ≈43° por símbolo.
 - Sem correção, a constelação roda e o EVM sobe para ~0,8 (mais de metade da amplitude). Com correção fica em 0,10–0,24, ou seja, a correção de fase é o que mantém a trama descodificável.
-- O SIGNAL continua a descodificar sem correção porque é o primeiro símbolo e a rotação ainda é pequena (4,6° aos 3 kHz). É nos 35 símbolos de dados que o efeito se acumula — é por isso que o módulo corrige símbolo a símbolo e não uma vez por trama.
+- O SIGNAL continua a descodificar sem correção porque é o primeiro símbolo e a   rotação ainda é pequena (≈4,3° aos 3 kHz). É nos 35 símbolos de dados que o efeito se acumula — é por isso que o módulo corrige símbolo a símbolo e não uma vez por trama.
 - O EVM com correção piora com o CFO residual (0,10 → 0,24): a estimativa de `beta` tem ruído e a compensação de amostragem não elimina a rotação *dentro* do símbolo, só entre símbolos.
 
 ## 6. Problemas e soluções

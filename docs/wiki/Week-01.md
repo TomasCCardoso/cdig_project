@@ -93,7 +93,7 @@ Com `N_win` = 48, na primeira trama detetada:
 
 ![Varrimento de N_win](../../results/w1_window_sweep.png)
 
-Estatísticas sobre 1 s de captura, com threshold 0,8 e patamar = pelo menos 3 amostras consecutivas acima do threshold (`results/w1_window_stats.csv`):
+Estatísticas sobre 1 s da captura do **Moodle** (5,18 GHz), com threshold 0,8 e patamar = pelo menos 3 amostras consecutivas acima do threshold (`results/w1_window_stats.csv`):
 
 | N_win | nº de patamares | largura média (amostras) | `c` médio nos patamares | `c` médio fora dos patamares | desvio-padrão fora | máximo fora |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -135,6 +135,11 @@ Moodle. Material e parâmetros (ver [Pluto](Pluto.md#procedimento-b--um-ap-real-
 python3 scripts/pluto_capture.py --repeat 10 --samples 2400000 --gain 40 --uri usb:1.6.5
 python3 scripts/plot_autocorr.py --samples 'captures/pluto_2437MHz_20msps_b*.bin' --out results/pluto
 ```
+
+O `--out` não é opcional: os ficheiros têm o mesmo nome dos da captura do Moodle,
+por isso sem ele o script escreve em `results/` e **substitui-os** (foi o que
+aconteceu no commit `cd65489`; os do Moodle foram repostos a partir de
+`5eeab3a`).
 
 ![Vista global da captura do Pluto](../../results/pluto/w1_c_overview.png)
 ![Zoom na primeira trama da captura do Pluto](../../results/pluto/w1_c_zoom.png)

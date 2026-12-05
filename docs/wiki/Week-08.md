@@ -100,8 +100,9 @@ E os de uma trama de dados (`08 01` = dados + ToDS; `10 00` = sequência 1;
 
 Uma "captura" de 0,9 ms com as quatro tramas separadas por silêncio, 12 kHz de
 CFO, dois percursos e 25 dB: o Sync Short dá 7 tags, saem 4 PSDU e os 4 passam o
-CRC. O script escreve-os em `results/w8_frames.pcap` — 368 bytes = 4 × 12 de
-radiotap + 65 do *beacon* + 3 × 85 das tramas de dados (sem FCS).
+CRC. O script escreve-os em `results/w8_frames.pcap` — 456 bytes no total: 24 de
+cabeçalho do ficheiro, 4 × 16 de registos e 368 de pacotes (4 × 12 de radiotap +
+65 do *beacon* + 3 × 85 das tramas de dados, sem FCS).
 
 O ficheiro é libpcap clássico com `linktype` 127 (`LINKTYPE_IEEE802_11_RADIOTAP`)
 e um radiotap de 12 bytes: versão, comprimento, o campo *Channel* (frequência em
