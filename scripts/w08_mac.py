@@ -294,21 +294,19 @@ def synthesize_capture(frames, snr_db=None, df_hz=12000.0, taps=None,
 
 
 def scan_capture(s, threshold=0.8, min_plateau=2, max_frames=12,
-                 max_samples=None, window=45000):
+                 max_samples=None, window=45000, n_win=48, freq=5.18e9):
     """Deteta tramas na captura, descodifica-as e devolve as que derem PSDU."""
     if max_samples:
         s = s[:max_samples]
-    _, _, c = w.autocorr_coeff(s, 48)
+    a, _, c = w.autocorr_coeff(s, n_win)
     tags = w02.detect(c, threshold, min_plateau)
     found = []
     for t0 in tags[:max_frames]:
-        start = max(t0 - 200, 0)
-        try:
-            rx = w.receive(s[start:start + window], threshold=threshold,
-                           min_plateau=min_plateau)
-        except Exception:                                  # noqa: BLE001
-            continue                                       # trama cortada: salta
-        if not rx.get("ok") or not rx.get("signal"):
+        if len(s) - t0 < 240 + 80:
+            continue
+        rx = w.receive(s[t0:t0 + window], freq=freq,
+                       detected_start=(0, np.angle(a[t0]) / w.LAG))
+        if not rx.get("signal") or not rx["signal"]["parity_ok"]:
             continue
         sig = rx["signal"]
         enc, length = sig.get("encoding"), sig.get("length")
@@ -478,25 +476,25 @@ def plot_snr(rows, path):
 
 
 def exp_capture(path, max_samples=4_000_000, threshold=0.8, min_plateau=2,
-                max_frames=12, freq=5.18e9):
-    """4) O caminho over the air: uma captura real -> tramas -> `.pcap`."""
-    print(f"\n4) Captura real: {path}")
-    s = np.fromfile(path, dtype=np.complex64)
+                max_frames=12, freq=5.18e9, n_win=48):
+    """4) Amostras I/Q de um ficheiro -> tramas -> `.pcap`."""
+    print(f"\n4) Captura I/Q: {path}")
+    s = np.fromfile(path, dtype=np.complex64, count=max_samples)
     if s.size == 0:
         print("  ficheiro vazio")
         return None
     print(f"  {s.size} amostras ({s.size / w.FS * 1e3:.1f} ms @ 20 Msps), "
           f"pico {np.abs(s).max():.3f}, rms {np.sqrt(np.mean(np.abs(s) ** 2)):.3f}")
     found, c, n_tags = scan_capture(s, threshold=threshold, min_plateau=min_plateau,
-                                    max_samples=max_samples, max_frames=max_frames)
+                                    max_frames=max_frames, freq=freq, n_win=n_win)
     print(f"  c[n]: piso {np.mean(c[c < threshold]) if np.any(c < threshold) else 0:.3f}, "
           f"{n_tags} tags")
     ok = [f for f in found if f["mac"].get("fcs_ok")]
     print(f"  {len(found)} PSDU descodificados, {len(ok)} aceites pelo FCS")
     out = os.path.join(OUT, "w8_air.pcap")
     writer = PcapWriter(out, freq_hz=freq)
-    for i, f in enumerate(ok):
-        writer.add_frame(bytes(f["dec"]["psdu"][:-4]), t=i * 5e-3)
+    for f in ok:
+        writer.add_frame(bytes(f["dec"]["psdu"][:-4]), t=f["t0"] / w.FS)
     info = writer.close()
     for f in found:
         print(f"  t0={f['t0']:>8}  {f['mac'].get('type_name')}/"
@@ -523,14 +521,17 @@ def main(argv):
     ap.add_argument("--min-plateau", type=int, default=2, help="min_plateau do Sync Short")
     ap.add_argument("--max-frames", type=int, default=12,
                     help="tramas a tentar por captura (default 12)")
+    ap.add_argument("--window", type=int, default=48, help="janela em amostras")
     ap.add_argument("--freq", type=float, default=5.18e9,
                     help="frequência para o radiotap do .pcap (default 5.18e9)")
     args = ap.parse_args(argv)
 
     if args.capture:
-        exp_capture(args.capture, args.max_samples, args.threshold,
-                    args.min_plateau, args.max_frames, args.freq)
-        return 0
+        if min(args.max_samples, args.window, args.max_frames) < 1:
+            ap.error("--max-samples, --window e --max-frames devem ser positivos")
+        info = exp_capture(args.capture, args.max_samples, args.threshold,
+                           args.min_plateau, args.max_frames, args.freq, args.window)
+        return 0 if info and info["frames"] else 1
 
     exp_single()
     exp_pcap()

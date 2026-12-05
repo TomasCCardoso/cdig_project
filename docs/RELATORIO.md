@@ -424,9 +424,11 @@ Na Semana 7 apareceram mais dois, ambos invisíveis até se olhar para os bytes:
 
 ## 7. O que falta (e como fechar)
 
-As verificações pendentes deixaram de estar bloqueadas pela captura: há ~1 s de
-amostras do Pluto a 2,4 GHz (secção 5.1) e a captura do Moodle a 5,18 GHz. Falta
-correr o `projeto.grc` sobre uma delas e ler as tags.
+O GNU Radio descodificou a captura do Moodle e nove gravações do Pluto.
+O [guião da demonstração](wiki/Demonstracao.md) regista os resultados, os
+parâmetros, a exportação PCAP e a visualização no Wireshark durante a reprodução.
+Continuam por fechar as comparações detalhadas por tag abaixo e os ensaios
+de ganho e receção por rádio durante a demonstração.
 
 | Verificação | Página | Como confirmar no GNU Radio |
 |---|---|---|
@@ -436,14 +438,13 @@ correr o `projeto.grc` sobre uma delas e ler as tags.
 | `frame bytes` = LENGTH descodificado | Semana 6 | `Tag Debug` no `frame_equalizer`: `frame bytes` e `encoding` |
 | Inversão dos bits do RATE | Semana 6 | Comparar `encoding` do bloco com a taxa real do pacote (Wireshark) |
 | Número de tags do `Sync Short` | Semana 2 | `Tag Debug` à saída do `Sync Short` na captura |
-| O `.pcap` abre bem no Wireshark | Semana 8 | abrir `results/w8_frames.pcap`, ou o `w8_air.pcap` de uma captura, num PC |
+| O `.pcap` abre bem no Wireshark | Semana 8 | confirmado com a captura do Moodle e com uma gravação do Pluto reproduzida por pipe |
 
-As Semanas 7 e 8 fecharam o lado do software: payload completo com CRC e
-puncturing, e o MAC com o `.pcap` para o Wireshark. O que resta precisa de
-hardware e de um AP: correr o `--capture` do `w08_mac.py` sobre uma captura do
-Pluto com tráfego e abrir o `.pcap` no Wireshark; e carregar o bloco
-`wifi_pcap_sink` no GNU Radio ([Novo-bloco](wiki/Novo-bloco.md)). Os estados
-estão em `docs/PLANO.md`.
+O bloco `wifi_pcap_sink` foi instalado e executado no GNU Radio
+([Novo-bloco](wiki/Novo-bloco.md)). O ensaio com receção simultânea à
+apresentação exige ligar o Pluto a um AP de laboratório. A comparação de
+ganho exige novas aquisições em condições comparáveis, porque as nove
+gravações foram feitas a 40 dB. Os estados estão em [PLANO.md](PLANO.md).
 
 ---
 

@@ -5,5 +5,5 @@ GR_PYTHON_INSTALL(
     __init__.py
     pcap_writer.py
     wifi_pcap_sink.py
-    DESTINATION ${GR_PYTHON_DIR}/wifi_extra
+    DESTINATION ${GR_PYTHON_DIR}/gnuradio/wifi_extra
 )

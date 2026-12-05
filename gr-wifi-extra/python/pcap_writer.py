@@ -59,18 +59,20 @@ class PcapWriter:
     def _write_global_header(self) -> None:
         self.fh.write(struct.pack("<IHHiIII", PCAP_MAGIC, *PCAP_VERSION, 0, 0,
                                   SNAPLEN, LINKTYPE_IEEE802_11_RADIOTAP))
+        self.fh.flush()
 
     def add_frame(self, frame: bytes, t: float | None = None,
                   with_radiotap: bool = True) -> None:
         """Acrescenta uma trama (MAC, sem FCS) com o instante `t` (segundos)."""
         data = (self.radiotap if with_radiotap else b"") + bytes(frame)
-        t = self.t0 + (t or 0.0)
+        t = time.time() if t is None else self.t0 + t
         sec = int(t)
         usec = int(round((t - sec) * 1e6))
         if usec >= 1000000:                      # arredondamento para o segundo
             sec, usec = sec + 1, usec - 1000000
         self.fh.write(struct.pack("<IIII", sec, usec, len(data), len(data)))
         self.fh.write(data)
+        self.fh.flush()
         self.count += 1
         self.bytes += len(data)
 

@@ -7,9 +7,8 @@ obriga a mais uma dependência. Este bloco faz só o que falta: escrever o
 cabeçalho global do pcap, o radiotap mínimo (canal e OFDM) e cada trama que
 chega ao porto de mensagens.
 
-Uso no GRC: ligar a saída de mensagens do `ieee802_11_parse_mac` ao porto `in`
-deste bloco (o `parse_mac` já entrega a trama MAC **sem** FCS; se o teu PDU
-ainda trouxer os 4 bytes do FCS, liga `strip_fcs`).
+Uso no GRC: ligar a saída de mensagens do `ieee802_11_decode_mac` ao porto `in`
+deste bloco. O descodificador verifica e retira o FCS antes de emitir o PDU.
 
 O escritor do ficheiro está em `pcap_writer.py`, sem dependências do GNU Radio,
 para poder ser testado à parte — é o mesmo código que o `scripts/w08_mac.py`

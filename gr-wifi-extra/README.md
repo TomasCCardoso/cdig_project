@@ -1,7 +1,7 @@
 # gr-wifi-extra — `wifi_pcap_sink`
 
 Módulo *out-of-tree* do GNU Radio com um bloco só: pega nas tramas MAC que o
-`ieee802_11_parse_mac` entrega ao MAC e escreve-as num `.pcap` com radiotap, que
+`ieee802_11_decode_mac` valida e escreve-as num `.pcap` com radiotap, que
 o Wireshark abre como 802.11.
 
 ## Porquê
@@ -23,7 +23,7 @@ sudo ldconfig
 ```
 
 O `cmake` instala o pacote Python `wifi_extra` em
-``$(gnuradio-config-info --prefix)/lib/python3.X/.../wifi_extra` e a definição do
+`$(gnuradio-config-info --prefix)/lib/python3.X/.../gnuradio/wifi_extra` e a definição do
 bloco em `share/gnuradio/grc/blocks`. Não há C++ para compilar.
 
 Se o GRC não mostrar o bloco na categoria **[wifi_extra]**, o prefixo do `cmake`
@@ -32,14 +32,14 @@ não é o do GNU Radio: vê `gnuradio-config-info --prefix` e
 
 ## Usar
 
-No `flowgraphs/projeto.grc`, depois do `ieee802_11_parse_mac`:
+No `flowgraphs/projeto_pcap.grc`, à saída do `ieee802_11_decode_mac`:
 
 ```
-ieee802_11_parse_mac ──(msg)──> wifi_pcap_sink   file=frames.pcap  channel_freq=5.18e9
+ieee802_11_decode_mac ──(msg)──> wifi_pcap_sink   file=frames.pcap  channel_freq=5.18e9
 ```
 
-O `parse_mac` já entrega a trama **sem** os 4 bytes do FCS, por isso `Strip FCS`
-fica em `No`. Se o teu PDU vier com FCS, liga-o.
+O `decode_mac` já verifica e retira os 4 bytes do FCS, por isso `Strip FCS` fica
+em `No`. A ligação direta preserva as tramas de controlo curtas que o `parse_mac` descarta.
 
 No fim do flowgraph o bloco imprime o total:
 
@@ -55,6 +55,6 @@ No fim do flowgraph o bloco imprime o total:
   IPv4/UDP, canal no radiotap).
 - `scripts/check_block.py` valida a definição do bloco (chaves, parâmetros,
   `make`, classe e portos) sem instalar o GRC.
-- **O bloco dentro do GNU Radio não foi corrido**: não há GNU Radio neste
-  ambiente. O que falta confirmar é o que só se vê lá: aparecer na categoria,
-  arrancar sem exceção no `init` e escrever o `.pcap` com PDUs reais.
+- O compilador GRC 3.10.12 gerou o flowgraph com o bloco instalado.
+  O flowgraph escreveu três PDUs no PCAP a partir de IQ sintético.
+  O ensaio com um AP está descrito no [guião da demonstração](../docs/wiki/Demonstracao.md).

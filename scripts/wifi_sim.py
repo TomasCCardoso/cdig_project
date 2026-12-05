@@ -216,7 +216,7 @@ def interleave(bits, n_bpsc, n_cbps, reverse=False):
     Entrelaçador 802.11a (utils.cc::interleave), duas permutações:
         i = (n_cbps/16)*(k mod 16) + floor(k/16)
         j = s*floor(i/s) + (i + n_cbps - floor(16*i/n_cbps)) mod s,  s = max(n_bpsc/2, 1)
-        out[k] = in[j(i(k))]
+        out[j(i(k))] = in[k]
     Com reverse=True aplica a permutação inversa (desentrelaçamento).
     """
     bits = np.asarray(bits, dtype=int)
@@ -229,9 +229,9 @@ def interleave(bits, n_bpsc, n_cbps, reverse=False):
         for k in range(n_cbps):
             j = second[first[k]]
             if reverse:
-                out[i * n_cbps + j] = bits[i * n_cbps + k]
-            else:
                 out[i * n_cbps + k] = bits[i * n_cbps + j]
+            else:
+                out[i * n_cbps + j] = bits[i * n_cbps + k]
     return out
 
 
@@ -289,54 +289,39 @@ def scramble(bits, seed):
 
 
 # --------------------------------------------------------------------------- #
-# Mapeamento em constelação (802.11a, Gray)
+# Mapeamento em constelação (802.11a, Gray, bit menos significativo primeiro)
 # --------------------------------------------------------------------------- #
+CONSTELLATION_AXIS = {
+    1: np.array([-1, 1]) / np.sqrt(2),
+    2: np.array([-3, 3, -1, 1]) / np.sqrt(10),
+    3: np.array([-7, 7, -1, 1, -5, 5, -3, 3]) / np.sqrt(42),
+}
+
+
 def map_bits(bits, n_bpsc):
     bits = np.asarray(bits, dtype=int)
     if n_bpsc == 1:
-        return 1.0 - 2.0 * bits
-    if n_bpsc == 2:
-        b = bits.reshape(-1, 2)
-        return ((1 - 2 * b[:, 0]) + 1j * (1 - 2 * b[:, 1])) / np.sqrt(2)
-    if n_bpsc == 4:
-        b = bits.reshape(-1, 4)
-        lvl = np.array([3, 1, -1, -3], dtype=float)
-        i = lvl[(b[:, 0] << 1) | b[:, 1]]
-        q = lvl[(b[:, 2] << 1) | b[:, 3]]
-        return (i + 1j * q) / np.sqrt(10)
-    if n_bpsc == 6:
-        b = bits.reshape(-1, 6)
-        lvl = np.array([7, 5, 3, 1, -1, -3, -5, -7], dtype=float)
-        idx_i = (b[:, 0] << 2) | (b[:, 1] << 1) | b[:, 2]
-        idx_q = (b[:, 3] << 2) | (b[:, 4] << 1) | b[:, 5]
-        return (lvl[idx_i] + 1j * lvl[idx_q]) / np.sqrt(42)
-    raise ValueError(n_bpsc)
+        return 2.0 * bits - 1.0
+    if n_bpsc not in (2, 4, 6):
+        raise ValueError(n_bpsc)
+    n_axis = n_bpsc // 2
+    levels = CONSTELLATION_AXIS[n_axis]
+    indices = bits.reshape(-1, 2, n_axis) @ (1 << np.arange(n_axis))
+    return levels[indices[:, 0]] + 1j * levels[indices[:, 1]]
 
 
 def demap(symbols, n_bpsc):
     """Decisão dura nos 48 símbolos de um símbolo OFDM."""
     sym = np.asarray(symbols)
     if n_bpsc == 1:
-        return (sym.real < 0).astype(int)
-    if n_bpsc == 2:
-        return np.column_stack([sym.real < 0, sym.imag < 0]).ravel().astype(int)
-    if n_bpsc == 4:
-        lvl = np.array([3, 1, -1, -3], dtype=float)
-        i = np.argmin(np.abs(sym.real[:, None] * np.sqrt(10) - lvl[None, :]), axis=1)
-        q = np.argmin(np.abs(sym.imag[:, None] * np.sqrt(10) - lvl[None, :]), axis=1)
-        bits = np.zeros((len(sym), 4), dtype=int)
-        bits[:, 0], bits[:, 1] = i >> 1, i & 1
-        bits[:, 2], bits[:, 3] = q >> 1, q & 1
-        return bits.ravel()
-    if n_bpsc == 6:
-        lvl = np.array([7, 5, 3, 1, -1, -3, -5, -7], dtype=float)
-        i = np.argmin(np.abs(sym.real[:, None] * np.sqrt(42) - lvl[None, :]), axis=1)
-        q = np.argmin(np.abs(sym.imag[:, None] * np.sqrt(42) - lvl[None, :]), axis=1)
-        bits = np.zeros((len(sym), 6), dtype=int)
-        bits[:, 0], bits[:, 1], bits[:, 2] = i >> 2, (i >> 1) & 1, i & 1
-        bits[:, 3], bits[:, 4], bits[:, 5] = q >> 2, (q >> 1) & 1, q & 1
-        return bits.ravel()
-    raise ValueError(n_bpsc)
+        return (sym.real > 0).astype(int)
+    if n_bpsc not in (2, 4, 6):
+        raise ValueError(n_bpsc)
+    n_axis = n_bpsc // 2
+    levels = CONSTELLATION_AXIS[n_axis]
+    axes = np.column_stack((sym.real, sym.imag))
+    indices = np.argmin(np.abs(axes[..., None] - levels), axis=-1)
+    return ((indices[..., None] >> np.arange(n_axis)) & 1).ravel()
 
 
 # --------------------------------------------------------------------------- #
@@ -733,9 +718,7 @@ def decode_psdu(symbols48, encoding_name, psdu_len):
 
 def decode_signal(rx_bits48):
     """frame_equalizer_impl.cc::decode_signal_field + parse_signal."""
-    # desentrelaçar = inverter o padrão (interleave faz out[k] = in[first[k]])
-    deint = np.empty(48, dtype=int)
-    deint[INTERLEAVER_PATTERN] = np.asarray(rx_bits48)[:48]
+    deint = np.asarray(rx_bits48)[INTERLEAVER_PATTERN]
     decoded = viterbi_decode(deint, final_state=0)[:24]   # sem padding no SIGNAL
     rate = 0
     for i in range(4):
@@ -754,11 +737,15 @@ def decode_signal(rx_bits48):
 # Cadeia completa (para os scripts das semanas 3 a 6)
 # --------------------------------------------------------------------------- #
 def receive(s, threshold=0.8, min_plateau=2, n_win=48, sync_length=240, delay=240,
-            bw=20e6, freq=5.18e9):
-    frames, (a, p, c) = sync_short(s, threshold, min_plateau, n_win)
-    if not frames:
-        return dict(ok=False, reason="sync_short não detetou trama", c=c)
-    t0, df_short = frames[0]
+            bw=20e6, freq=5.18e9, detected_start=None):
+    if detected_start is None:
+        frames, (_, _, c) = sync_short(s, threshold, min_plateau, n_win)
+        if not frames:
+            return dict(ok=False, reason="sync_short não detetou trama", c=c)
+        detected_start = frames[0]
+    else:
+        c = None
+    t0, df_short = detected_start
     x = s[t0:] * np.exp(-1j * df_short * np.arange(len(s) - t0))
     sl = sync_long(x, sync_length=sync_length, delay=delay)
     y = sync_long_copy(x, sl["frame_start"], sl["df"])

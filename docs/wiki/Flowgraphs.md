@@ -12,7 +12,7 @@ Há um segundo `.grc`, para a captura: `flowgraphs/pluto_rx.grc` (bloco
 [Pluto](Pluto.md#51-alternativa-o-mesmo-com-o-grc-pluto_rxgrc).
 
 E há uma variante do flowgraph do projeto: `flowgraphs/projeto_pcap.grc`, a
-mesma cadeia com o bloco `wifi_pcap_sink` ligado à saída do `parse_mac`, que
+mesma cadeia com o bloco `wifi_pcap_sink` ligado à saída do `decode_mac`, que
 escreve as tramas num `.pcap` que o Wireshark abre (§2.1). O `projeto.grc`
 original não foi alterado.
 
@@ -55,21 +55,20 @@ O mapeamento equação → bloco, com as linhas do código do módulo, está na
 
 ### 2.1 `projeto_pcap.grc` — o mesmo flowgraph com o `.pcap`
 
-Cópia do `projeto.grc` com três diferenças: o `options.id` (`projeto_pcap`), a
-variável `pcap_file` (caminho absoluto calculado a partir do próprio script,
-como no `pluto_rx.grc`) e o bloco **`wifi_pcap_sink`**, ligado à saída de
-mensagens do `parse_mac` **a par** do `Socket PDU`:
+O `projeto_pcap.grc` escreve as tramas aceites pelo FCS na saída do
+`decode_mac`. O ramo TCP continua a passar pelo `parse_mac`.
+O caminho de `pcap_file` é relativo à pasta `flowgraphs/`.
 
 ```
-ieee802_11_parse_mac ──out──> network_socket_pdu   (TCP, porta 12345)
-                     └─────> wifi_pcap_sink       (results/wifi_frames.pcap)
+ieee802_11_decode_mac ──out──> ieee802_11_parse_mac ──> network_socket_pdu
+                      └─────> wifi_pcap_sink (results/wifi_frames.pcap)
 ```
 
 | Parâmetro do bloco | Valor | Porquê |
 |---|---|---|
 | `file` | `pcap_file` | `results/wifi_frames.pcap` na raiz do projeto |
 | `channel_freq` | `5.18e9` | canal 36, o da captura por omissão (muda com a captura) |
-| `strip_fcs` | `No` | o `parse_mac` já entrega a trama sem os 4 bytes do FCS |
+| `strip_fcs` | `No` | o `decode_mac` já entrega a trama sem os 4 bytes do FCS |
 | `append` | `No` | cada execução reescreve o ficheiro |
 
 O bloco vem do módulo `gr-wifi-extra/` ([Novo-bloco](Novo-bloco.md)) e **tem de
@@ -127,7 +126,7 @@ nem prova que o flowgraph corre.
 - **O `Socket PDU` não dá um `.pcap` directamente.** O que sai é a serialização
   `pmt` do PDU, com metadados; para abrir no Wireshark é preciso converter ou
   usar o `wireshark_connector` do `gr-foo`. Para não trazer essa dependência,
-  este projeto tem o bloco `wifi_pcap_sink`: põe-se depois do `parse_mac` e
+  este projeto tem o bloco `wifi_pcap_sink`: liga-se à saída do `decode_mac` e
   escreve o `.pcap` — ver [Novo-bloco](Novo-bloco.md).
 - **Nenhuma trama chega ao MAC.** Antes de mais, confirma que o `c[n]` tem
   patamares: se a deteção falha, o resto da cadeia nunca arranca. Depois olha
@@ -135,9 +134,10 @@ nem prova que o flowgraph corre.
 
 ## 6. Limitações
 
-- O flowgraph é o do projeto e **não foi corrido neste ambiente** (não há GNU
-  Radio aqui): o que está validado é a estrutura do `.grc`, pelo
-  `scripts/check_grc.py`.
+- O GNU Radio Companion 3.10.12 gerou os três flowgraphs. O
+  `projeto_pcap.grc` correu com a captura do Moodle e exportou 80 tramas
+  verificadas também no TShark. O `pluto_rx.grc` ainda precisa de um ensaio
+  com o rádio ligado. Ver [Demonstração](Demonstracao.md).
 - Trabalha sobre uma captura: não há canal, nem ruído, nem CFO ajustáveis — para
   isso usa o modelo (`scripts/wifi_sim.py`) ou impõe as condições na captura
   (com o ADALM-PLUTO, ver [Pluto](Pluto.md)).
