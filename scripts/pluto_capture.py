@@ -25,8 +25,17 @@ Exemplos:
 
     python3 scripts/pluto_capture.py --info
     python3 scripts/pluto_capture.py --freq 2437e6 --samples 40000
+    python3 scripts/pluto_capture.py --freq 2437e6 --seconds 3      # ~500 MB, o limite
     python3 scripts/pluto_capture.py --tx-loopback --encoding BPSK_1_2 --repeat 5
     python3 scripts/pluto_capture.py --from-cs16 /tmp/pluto.cs16 -o captures/pluto_2437MHz.bin
+
+O que se grava no total está limitado por `--max-size-mb` (default 500; 0 = sem
+limite). A 20 MSPS um `complex64` ocupa 8 bytes, logo 160 MB/s e 500 MB = 3,1 s
+(~62,5 M amostras): se a captura em curso não couber no que falta, é truncada e o
+script pára. Durante a gravação sai uma barra de progresso no stderr — o stdout
+fica limpo para os `grep` de `amostras lidas`/`n_plateaus` usados nos relatórios.
+Com `--repeat` e `--samples` pequenos o total é muito menor do que o limite; ele
+é um travão, não um objetivo.
 
 Cuidados: o Pluto só garante ~4 MSPS sem perdas pelo USB 2.0. A 20 MSPS
 (necessários para a numeração 802.11a) a captura é fiável apenas nos primeiros
@@ -38,12 +47,16 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
 
 FS_80211A = 20e6          # única taxa compatível com a numeração do 802.11a
 ADC_FULL_SCALE = 2048.0   # ADC de 12 bits: -2048..2047
+BYTES_PER_SAMPLE = 8      # complex64 gravado (2 × float32)
+CHUNK_SAMPLES = 1 << 18   # 262 144 amostras = 2 MiB por bloco de escrita
+MB = 1_000_000            # o mesmo /1e6 das mensagens de tamanho
 
 DEFAULT_URI = "ip:192.168.2.1"
 
@@ -109,10 +122,63 @@ def describe(x: np.ndarray, label: str = "") -> dict:
     return stats
 
 
-def save(x: np.ndarray, path: Path) -> None:
+class Progress:
+    """Barra de progresso da gravação, no stderr (o stdout fica para os greps).
+
+    O orçamento é o `--max-size-mb` e conta os bytes escritos nesta execução.
+    Com o stderr a não ser um terminal (log redirecionado) sai só uma linha por
+    ficheiro, em vez de milhares de redesenho com `\r`.
+    """
+
+    def __init__(self, budget: int, width: int = 28):
+        self.budget = budget
+        self.written = 0
+        self.width = width
+        self.start = time.monotonic()
+        self.tty = sys.stderr.isatty()
+
+    def add(self, n: int) -> None:
+        self.written += n
+        if self.tty:
+            sys.stderr.write("\r" + self._line())
+            sys.stderr.flush()
+
+    def end_file(self) -> None:
+        sys.stderr.write(("\r" if self.tty else "") + self._line() + "\n")
+        sys.stderr.flush()
+
+    def _line(self) -> str:
+        el = max(time.monotonic() - self.start, 1e-9)
+        rate = self.written / el
+        if self.budget:
+            frac = min(self.written / self.budget, 1.0)
+            n = int(frac * self.width)
+            bar = "#" * n + "." * (self.width - n)
+            pct = f"{frac * 100:5.1f}%"
+            total = f" / {self.budget / MB:.1f} MB"
+            eta = ""
+            if rate > 0 and self.written < self.budget:
+                eta = f"  ETA {int((self.budget - self.written) / rate):3d} s"
+        else:
+            bar, pct, total, eta = "." * self.width, "  --  ", "", ""
+        return (f"  [{bar}] {pct}  {self.written / MB:6.1f} MB{total}"
+                f"  {el:5.1f} s  {rate / MB:5.1f} MB/s{eta}")
+
+
+def save(x: np.ndarray, path: Path, progress: Progress | None = None) -> int:
+    """Grava em blocos (a barra acompanha), devolve os bytes escritos."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    x.astype(np.complex64).tofile(path)
+    x = np.ascontiguousarray(x, dtype=np.complex64)
+    with open(path, "wb") as fh:
+        for i in range(0, len(x), CHUNK_SAMPLES):
+            block = memoryview(x[i:i + CHUNK_SAMPLES]).cast("B")
+            fh.write(block)
+            if progress:
+                progress.add(len(block))
+    if progress:
+        progress.end_file()
     print(f"  -> {path}  ({path.stat().st_size / 1e6:.2f} MB, complex64)")
+    return x.nbytes
 
 
 # --------------------------------------------------------------------------- #
@@ -185,6 +251,10 @@ def main(argv: list[str]) -> int:
                     help="alternativa a --samples, em segundos")
     ap.add_argument("--repeat", type=int, default=1,
                     help="nº de capturas seguidas (ficheiros _b0, _b1, ...)")
+    ap.add_argument("--max-size-mb", type=float, default=500.0,
+                    help="limite total de dados gravados nesta execução, em MB "
+                         "(default 500; 0 = sem limite). A 20 MSPS 500 MB = 3,1 s; "
+                         "ao chegar ao limite a captura em curso é truncada e o script pára")
     ap.add_argument("-o", "--output", default=None,
                     help="ficheiro de saída (default captures/pluto_<freq>MHz_<rate>msps"
                          "[_loop|_loopdigital|_looprf].bin: o modo de loopback faz parte "
@@ -223,6 +293,8 @@ def main(argv: list[str]) -> int:
 
     if args.samples <= 0:
         die("--samples tem de ser positivo")
+    if args.max_size_mb < 0:
+        die("--max-size-mb não pode ser negativo (0 = sem limite)")
     if args.loopback != "none" and not args.tx_loopback:
         die("--loopback precisa de --tx-loopback: é o TX que volta ao RX")
 
@@ -293,22 +365,54 @@ def main(argv: list[str]) -> int:
                f"captures/pluto_{args.freq / 1e6:.0f}MHz_{args.rate / 1e6:g}msps{tag}.bin")
 
     # --- captura ------------------------------------------------------------
+    budget = int(args.max_size_mb * MB)
+    per_capture = samples * BYTES_PER_SAMPLE
+    if budget:
+        print(f"limite total desta execução: {args.max_size_mb:g} MB "
+              f"({budget // BYTES_PER_SAMPLE / args.rate:.2f} s @ {args.rate / 1e6:g} Msps); "
+              f"cada captura ocupa {per_capture / MB:.2f} MB")
+    else:
+        print("sem limite de tamanho (--max-size-mb 0)")
+    progress = Progress(budget)
+    n_files = 0
+    stopped = ""
     try:
         for k in range(args.repeat):
+            if budget and progress.written >= budget:
+                stopped = f"limite de {args.max_size_mb:g} MB atingido"
+                print(f"{stopped}: paro após {k} de {args.repeat} capturas", file=sys.stderr)
+                break
             x = to_complex64(sdr.rx())
             label = f"b{k}" if args.repeat > 1 else ""
+            if budget and progress.written + per_capture > budget:
+                n_fit = (budget - progress.written) // BYTES_PER_SAMPLE
+                if n_fit <= 0:
+                    stopped = f"limite de {args.max_size_mb:g} MB atingido"
+                    break
+                print(f"aviso: a captura {k} não cabe no limite de {args.max_size_mb:g} MB: "
+                      f"grava {n_fit} de {samples} amostras "
+                      f"({n_fit / args.rate * 1e3:.1f} ms) e termina", file=sys.stderr)
+                x = x[:n_fit]
+                stopped = f"limite de {args.max_size_mb:g} MB atingido (última captura truncada)"
             describe(x, label)
             if args.repeat > 1:
                 f = out.with_name(f"{out.stem}_b{k}{out.suffix}")
             else:
                 f = out
-            save(x, f)
+            save(x, f, progress)
+            n_files += 1
+            if stopped:
+                break
     finally:
         if args.tx_loopback:
             try:
                 sdr.tx_destroy_buffer()
             except Exception:  # noqa: BLE001
                 pass
+
+    print(f"\n{progress.written / MB:.1f} MB gravados em {n_files} ficheiro(s) "
+          f"({progress.written / BYTES_PER_SAMPLE / args.rate * 1e3:.1f} ms @ "
+          f"{args.rate / 1e6:g} Msps){' — ' + stopped if stopped else ''}")
 
     if meta:
         print(f"\nO que procurar: uma trama de {meta['n_frame']} amostras "
