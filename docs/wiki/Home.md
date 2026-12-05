@@ -12,7 +12,7 @@ Wiki do projeto de Digital Communications (SDR).
 - [Semana 7: payload completo, descrambling e CRC](Week-07.md)
 - [Puncturing: as taxas 3/4 e 2/3 e as oito taxas](Puncturing.md)
 - [O flowgraph do projeto (GNU Radio)](Flowgraphs.md) — `flowgraphs/projeto.grc`, das amostras às tramas MAC
-- [Capturas com o ADALM-PLUTO](Pluto.md) — gravar as tuas próprias amostras e usá-las semana a semana
+- [Capturas com o ADALM-PLUTO](Pluto.md) — gravar as próprias amostras e usá-las semana a semana
 - Semana 8: descodificação e interoperabilidade (por fazer)
 - Extras e novo bloco (por fazer)
 - [Relatório consolidado das semanas 1–7 e guia GNU Radio](../RELATORIO.md)
