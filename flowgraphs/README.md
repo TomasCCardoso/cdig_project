@@ -6,6 +6,7 @@ Dois flowgraphs:
 |---|---|
 | `projeto.grc` | recebe uma captura IQ de `captures/` e corre a cadeia do módulo até ao MAC |
 | `projeto.py` | o Python gerado pelo GRC a partir do `projeto.grc` (não editar à mão) |
+| `projeto_pcap.grc` | o mesmo `projeto.grc` mais o bloco `wifi_pcap_sink` ligado à saída do `parse_mac`: escreve `results/wifi_frames.pcap`. Precisa do módulo `gr-wifi-extra` instalado ([Novo-bloco](../docs/wiki/Novo-bloco.md)) |
 | `pluto_rx.grc` | captura com o ADALM-PLUTO (bloco `PlutoSDR Source`) a 20 MHz, 2,4 GHz ou 5,18 GHz |
 
 Para gravar com o Pluto: abre o `pluto_rx.grc`, ajusta `freq` (2437e6 = canal 6,
