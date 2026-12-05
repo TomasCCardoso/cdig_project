@@ -27,3 +27,6 @@ __pycache__/
 *.pyc
 .venv/
 results/*.bin
+
+# Notas locais (guiões, rascunhos): não versionar
+*.local.md

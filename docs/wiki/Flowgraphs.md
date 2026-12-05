@@ -4,12 +4,17 @@
 `captures/` e corre a cadeia do módulo do princípio ao fim, até às tramas MAC.
 `flowgraphs/projeto.py` é o Python que o GRC gera a partir dele, e as
 experiências de cada semana estão nas páginas [Week-01](Week-01.md) …
-[Week-07](Week-07.md), medidas com o modelo NumPy.
+[Week-08](Week-08.md), medidas com o modelo NumPy.
 
 Há um segundo `.grc`, para a captura: `flowgraphs/pluto_rx.grc` (bloco
 `PlutoSDR Source`, 20 MHz, 2,4 GHz ou 5,18 GHz, escreve
 `captures/pluto_rx.bin`) — descrito em
 [Pluto](Pluto.md#51-alternativa-o-mesmo-com-o-grc-pluto_rxgrc).
+
+E há uma variante do flowgraph do projeto: `flowgraphs/projeto_pcap.grc`, a
+mesma cadeia com o bloco `wifi_pcap_sink` ligado à saída do `parse_mac`, que
+escreve as tramas num `.pcap` que o Wireshark abre (§2.1). O `projeto.grc`
+original não foi alterado.
 
 ## 1. Como correr
 
@@ -27,6 +32,7 @@ Saídas:
 |---|---|
 | `results/c_gr.bin` (`File Sink`, float) | `c[n]` = `\|a[n]\| / p[n]`, a saída do `Divide` |
 | `Socket PDU` (TCP servidor, porta 12345) | as tramas que o `parse_mac` entrega ao MAC |
+| `results/wifi_frames.pcap` (só no `projeto_pcap.grc`) | as mesmas tramas, num `.pcap` com radiotap, para o Wireshark |
 
 Para ver as tags (`wifi_start`, `frame bytes`, `encoding`, `snr`, `beta`, …)
 acrescenta um `Tag Debug` (`blocks_tag_debug`) ao ponto que te interessa e volta
@@ -42,10 +48,40 @@ a gerar. É a forma de ler, no GNU Radio, o que o modelo NumPy estimou.
 | Coeficiente `c[n]` (eq. 3) | `blocks_complex_to_mag` (de `a`) e `blocks_divide_xx` → `c[n]` |
 | Deteção | `ieee802_11_sync_short` (entradas: amostras, `\|a\|`, `c`) → `ieee802_11_sync_long` (2.ª entrada por `blocks_delay`) |
 | OFDM | `blocks_stream_to_vector`(64) → `fft_vxx` (direta, com *shift*) → `ieee802_11_frame_equalizer` |
-| MAC | `ieee802_11_decode_mac` → `ieee802_11_parse_mac` → `network_socket_pdu` |
+| MAC | `ieee802_11_decode_mac` → `ieee802_11_parse_mac` → `network_socket_pdu`; no `projeto_pcap.grc` também `wifi_pcap_sink` (as tramas vão para um `.pcap`) |
 
 O mapeamento equação → bloco, com as linhas do código do módulo, está na
 [Semana 1, secção 3](Week-01.md#3-blocos-do-flowgraph).
+
+### 2.1 `projeto_pcap.grc` — o mesmo flowgraph com o `.pcap`
+
+Cópia do `projeto.grc` com três diferenças: o `options.id` (`projeto_pcap`), a
+variável `pcap_file` (caminho absoluto calculado a partir do próprio script,
+como no `pluto_rx.grc`) e o bloco **`wifi_pcap_sink`**, ligado à saída de
+mensagens do `parse_mac` **a par** do `Socket PDU`:
+
+```
+ieee802_11_parse_mac ──out──> network_socket_pdu   (TCP, porta 12345)
+                     └─────> wifi_pcap_sink       (results/wifi_frames.pcap)
+```
+
+| Parâmetro do bloco | Valor | Porquê |
+|---|---|---|
+| `file` | `pcap_file` | `results/wifi_frames.pcap` na raiz do projeto |
+| `channel_freq` | `5.18e9` | canal 36, o da captura por omissão (muda com a captura) |
+| `strip_fcs` | `No` | o `parse_mac` já entrega a trama sem os 4 bytes do FCS |
+| `append` | `No` | cada execução reescreve o ficheiro |
+
+O bloco vem do módulo `gr-wifi-extra/` ([Novo-bloco](Novo-bloco.md)) e **tem de
+estar instalado antes de abrir o `.grc`** — senão o GRC diz `Block key
+"wifi_pcap_sink" not found`. O `projeto_pcap.py` não está no repositório: o GRC
+gera-o ao abrir e correr (ou com *Generate*). No fim, o bloco imprime
+`[wifi_pcap_sink] N tramas em …/results/wifi_frames.pcap`, que se abre com
+`wireshark results/wifi_frames.pcap`.
+
+Validado sem GRC com `python3 scripts/check_grc.py` (três ficheiros, sem erros);
+o que esse validador não prova — que o bloco existe na biblioteca do GRC — está
+na [Semana 8](Week-08.md) e em [Novo-bloco](Novo-bloco.md).
 
 ## 3. Parâmetros que se mexem
 

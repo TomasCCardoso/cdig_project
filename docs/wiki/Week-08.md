@@ -128,6 +128,13 @@ descodificador.
 Abrir: `wireshark results/w8_frames.pcap` (ou `tshark -r …`). O `scapy` foi só
 usado para verificar; não é dependência do projeto.
 
+No GNU Radio, o mesmo ficheiro sai do `flowgraphs/projeto_pcap.grc`: é o
+`projeto.grc` com o bloco `wifi_pcap_sink` ligado à saída de mensagens do
+`parse_mac`, a par do `Socket PDU` (o original não foi alterado). Requer o
+módulo `gr-wifi-extra` instalado e escreve em `results/wifi_frames.pcap` — os
+detalhes estão em [Flowgraphs §2.1](Flowgraphs.md), o bloco em
+[Novo-bloco](Novo-bloco.md).
+
 ## 6. Experiência 3 — quantas tramas chegam ao MAC, por SNR
 
 Quatro tramas por captura, cinco realizações por ponto (20 tramas), com 12 kHz
@@ -252,6 +259,8 @@ com os de um telefone associado à mesma rede. O bloco
 - Bloco: `gr-wifi-extra/` — ver [Novo-bloco](Novo-bloco.md)
 - Validador do bloco: `scripts/check_block.py`
 - Figuras e dados: `results/w8_snr.{csv,png}`, `results/w8_frames.pcap`
+- No GNU Radio: `flowgraphs/projeto_pcap.grc` (o `projeto.grc` com o bloco
+  ligado ao `parse_mac`) — [Flowgraphs §2.1](Flowgraphs.md)
 - Código do módulo citado: `lib/decode_mac.cc:155` (entrega sem FCS),
   bloco `ieee802_11_parse_mac`
 
