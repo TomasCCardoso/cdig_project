@@ -153,10 +153,11 @@ Leitura:
   fração com FCS ok. É a consequência esperada do CRC como porta: ou a trama
   está inteira, ou não chega ao MAC. Não há um único caso de "PSDU aceite com
   endereços trocados".
-- **As tags não são as tramas.** A 30 dB há 8 tags para 4 tramas: cada trama dá
-  a tag do STF e o pico de `c[n]` no fim da trama (o falso positivo já descrito
-  na [Semana 2](Week-02.md)). A 12 dB esse pico desaparece no ruído e ficam 4 —
-  a contagem de tags só é igual ao número de tramas quando a SNR é alta.
+- **As tags não são as tramas.** A 12 dB saem 4 tags para 4 tramas, mas a
+  30 dB saem 8: cada trama dá a tag do STF e o pico de `c[n]` no fim da trama
+  (o falso positivo já descrito na [Semana 2](Week-02.md)), que a 12 dB se
+  desfaz no ruído. A contagem não é o número de tramas em nenhum dos extremos —
+  só o FCS o diz.
 - **A 6 dB continuam a sair 4 tags e nenhuma trama válida**: a deteção do
   `Sync Short` funciona com muito menos SNR do que o payload, e é o FCS que
   separa. É o mesmo desequilíbrio que a Semana 7 mediu no CRC.
