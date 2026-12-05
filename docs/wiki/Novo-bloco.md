@@ -90,11 +90,11 @@ O `cmake` instala o pacote `wifi_extra` no `site-packages` do GNU Radio e o
 `wifi_pcap_sink.block.yml` em `share/gnuradio/grc/blocks`. Não há C++.
 
 No GRC, o bloco aparece em **[wifi_extra] → WiFi PCAP sink**. Basta ligá-lo à
-saída de mensagens do `ieee802_11_parse_mac`, no lugar (ou ao lado) do
-`Socket PDU`:
+saída de mensagens do `ieee802_11_decode_mac`, onde o FCS já foi verificado e
+retirado:
 
 ```
-ieee802_11_parse_mac ──(msg)──> wifi_pcap_sink    file=frames.pcap
+ieee802_11_decode_mac ──(msg)──> wifi_pcap_sink   file=frames.pcap
                                                    channel_freq=5.18e9
                                                    strip_fcs=No
 ```
@@ -139,16 +139,14 @@ foi ignorado, como devia.)
 lido pelo `scapy`, que mostra os mesmos campos que o Wireshark mostra (SSID,
 IEs, endereços, IP/UDP, canal) — ver [Semana 8 §5](Week-08.md).
 
-## 6. O que não está verificado
+## 6. Validação no GNU Radio 3.10.12
 
-- **O bloco dentro do GNU Radio**: aparecer na categoria, arrancar sem exceção,
-  receber PDUs reais do `parse_mac` e fechar o ficheiro no `stop()`. Não há GNU
-  Radio aqui, e um `block.yml` válido não prova que o GRC o carrega.
-- **O `cmake`**: o `CMakeLists.txt` segue o modelo dos OOT (GrPython +
-  `install(FILES … DESTINATION share/gnuradio/grc/blocks)`), mas não foi
-  corrido.
-- **O `strip_fcs`**: o caminho `False` é o do projeto e está testado; o `True`
-  não tem, hoje, nenhuma fonte no flowgraph que o justifique.
+O CMake instalou o módulo e o compilador do GRC gerou `projeto_pcap.py`.
+O flowgraph gerado correu com amostras IQ sintéticas e o bloco recebeu três
+PDUs pelo `parse_mac`, depois da verificação de FCS. O TShark distinguiu
+um beacon e duas tramas de dados. No ensaio posterior com a captura do Moodle,
+o PCAP passou a ligar diretamente ao `decode_mac` para preservar tramas de
+controlo que o `parse_mac` descarta. Falta repetir com um AP de laboratório.
 
 ## 7. Problemas e soluções
 

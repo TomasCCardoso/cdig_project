@@ -40,9 +40,8 @@ documentation: |-
     Escreve as tramas MAC que chegam ao porto de mensagens `in` num ficheiro
     `.pcap` com radiotap (canal e OFDM), que o Wireshark abre como 802.11.
 
-    Ligar depois do `ieee802_11_parse_mac`: esse bloco já entrega a trama sem
-    os 4 bytes do FCS, por isso `Strip FCS` fica em `No` (liga só se o teu PDU
-    ainda trouxer o FCS).
+    Ligar à saída do `ieee802_11_decode_mac`, que verifica e retira os 4 bytes
+    do FCS. Manter `Strip FCS` em `No` para essa ligação.
 
     O `.pcap` é escrito à medida que as tramas chegam; no fim do flowgraph o
     bloco imprime o total. Ver `docs/wiki/Novo-bloco.md`.
