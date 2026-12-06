@@ -132,8 +132,7 @@ python3 scripts/rx_gnuradio.py --realtime \
 O mesmo ensaio pode ser feito com `tshark -n -l -i "$demo_pipe"`. O Pluto
 adquiriu previamente o sinal pelo ar. Durante a demonstração, o GNU Radio
 descodifica a gravação e o Wireshark apresenta as tramas à medida que chegam
-pelo pipe. A receção com o Pluto ligado durante a apresentação e a comparação
-entre ganhos físicos ficam por realizar.
+pelo pipe.
 
 ### Ensaio com as gravações do Pluto
 
