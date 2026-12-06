@@ -16,7 +16,6 @@ Wiki do projeto de Digital Communications (SDR).
 - [Semana 8: cabeçalho MAC, `.pcap` e Wireshark](Week-08.md)
 - [Novo bloco de GRC: `wifi_pcap_sink`](Novo-bloco.md) — PDU → `.pcap` no flowgraph
 - [Demonstração e ensaios com um AP](Demonstracao.md)
-- [Guia de iteração — respostas](../GUIA-PERGUNTAS.md) — o que é preciso saber, semana a semana
 - [Relatório consolidado das semanas 1–8 e guia GNU Radio](../RELATORIO.md)
 
 ## Setup
