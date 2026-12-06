@@ -168,56 +168,6 @@ O PCAPNG guardado pelo Wireshark está na pasta local
 `ensaio_pluto/biblioteca_wireshark.pcapng`.
 
 ![Wireshark a receber as tramas da gravação da biblioteca por pipe](imagens/wireshark-reproducao-pluto.jpg)
-
-## 3. AP de laboratório em direto
-
-Usar um AP conhecido com tramas legacy OFDM. Para ensaiar 802.11a, usar
-um rádio que suporte o canal escolhido a 5 GHz. O exemplo abaixo usa 2,437 GHz
-e serve para o ensaio de 802.11g em OFDM. Confirmar o BSSID com o responsável
-pelo AP e filtrar `wlan.bssid == <BSSID>` no Wireshark.
-
-Numa consola, abrir o fluxo de PCAP no Wireshark antes de arrancar o recetor.
-Começar numa sessão sem um ficheiro `results/ap-live.pcap` anterior, ou escolher
-um novo nome em ambos os comandos.
-
-```bash
-tail -c +1 -F results/ap-live.pcap | wireshark -k -i -
-```
-
-Noutra consola, arrancar a receção. O recetor escreve cada registo do PCAP
-assim que recebe a trama. Terminar com Ctrl+C depois de observar tramas no Wireshark.
-
-```bash
-python3 scripts/rx_gnuradio.py --pluto ip:192.168.2.1 \
-  --freq 2437e6 --gain 30 --pcap results/ap-live.pcap
-```
-
-Guardar o PCAP, a saída da consola e uma imagem do Wireshark com o BSSID e o
-canal visíveis. Uma execução sem tramas no PCAP não fecha o ensaio.
-
-## 4. Variação de parâmetros
-
-Para limiar e janela, repetir a descodificação sobre o mesmo ficheiro IQ.
-Variar um parâmetro de cada vez em torno de `--threshold 0.8 --window 48`.
-Usar, por exemplo, limiares 0,5 e 0,9 e janelas de 16 e 96 amostras.
-Dar um nome diferente a cada PCAP. Para ganho, manter canal, antena, posição,
-largura de banda e duração constantes. Repetir a aquisição com ganhos de
-20, 30 e 40 dB, idealmente em várias repetições por ponto.
-
-```bash
-for gain in 20 30 40; do
-  python3 scripts/rx_gnuradio.py --pluto ip:192.168.2.1 \
-    --freq 2437e6 --gain "$gain" --seconds 2 --pcap "results/ganho-$gain.pcap"
-done
-```
-
-Para medir saturação, guardar também IQ com o script referido no [guia do Pluto](Pluto.md)
-e registar a percentagem reportada. Comparar por ensaio o número de candidatos
-e o número de tramas do BSSID esperado. Só calcular PDR quando se conhece o
-número de tramas enviadas durante a medição.
-
-| Ensaio | Duração | Frequência | Limiar | Janela | Ganho | Candidatos | Tramas do AP | Saturação |
-|---|---|---|---|---|---|---|---|---|
 | Registar em bancada | | | | | | | | |
 
 [Captura do Wireshark por pipe](https://wiki.wireshark.org/CaptureSetup/Pipes)
