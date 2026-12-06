@@ -96,12 +96,8 @@ blocks:
 - name: out_file
   id: variable
   parameters:
-    comment: "Ficheiro de sa\xEDda (complex64 intercalado). Caminho absoluto calculado\
-      \ a partir do pr\xF3prio script: o GRC corre o .py dentro de flowgraphs/, por\
-      \ isso 'captures/...' relativo ia parar a flowgraphs/captures (No such file\
-      \ or directory)."
-    value: __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))),
-      'captures', 'pluto_rx.bin')
+    comment: Ficheiro IQ relativo à pasta flowgraphs
+    value: "'../captures/pluto_rx.bin'"
   states:
     bus_sink: false
     bus_source: false

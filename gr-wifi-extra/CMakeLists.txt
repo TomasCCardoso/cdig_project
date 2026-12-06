@@ -1,8 +1,8 @@
-cmake_minimum_required(VERSION 3.8)
-project(gr-wifi-extra VERSION 0.1.0 LANGUAGES NONE)
+cmake_minimum_required(VERSION 3.10)
+project(gr-wifi-extra VERSION 0.1.0 LANGUAGES CXX)
 
-# Só há Python: não há C++ para compilar, mas o CMake é o que o GNU Radio usa
-# para instalar o pacote e a definição do bloco no sítio certo.
+# O CMake precisa da arquitetura do compilador para encontrar o GNU Radio
+# em distribuições multiarch. O bloco propriamente dito é todo em Python.
 find_package(Gnuradio "3.10" REQUIRED)
 
 add_subdirectory(python)

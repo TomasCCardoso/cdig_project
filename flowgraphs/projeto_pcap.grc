@@ -52,6 +52,18 @@ blocks:
     coordinate: [288, 8.0]
     rotation: 0
     state: enabled
+- name: center_freq
+  id: variable
+  parameters:
+    comment: Frequência central da captura, em Hz
+    value: 5.18e9
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [408, 8.0]
+    rotation: 0
+    state: enabled
 - name: blocks_complex_to_mag_0
   id: blocks_complex_to_mag
   parameters:
@@ -164,7 +176,7 @@ blocks:
     alias: ''
     append: 'False'
     comment: ''
-    file: results/c_gr.bin
+    file: ../results/c_gr.bin
     type: float
     unbuffered: 'False'
     vlen: '1'
@@ -182,7 +194,7 @@ blocks:
     alias: ''
     begin_tag: pmt.PMT_NIL
     comment: ''
-    file: captures/Sample1_20MHz_Channel36.bin
+    file: ../captures/Sample1_20MHz_Channel36.bin
     length: '0'
     maxoutbuf: '0'
     minoutbuf: '0'
@@ -339,7 +351,7 @@ blocks:
     bw: 20e6
     comment: ''
     debug: 'False'
-    freq: 5.18e9
+    freq: center_freq
     log: 'False'
     maxoutbuf: '0'
     minoutbuf: '0'
@@ -407,11 +419,8 @@ blocks:
 - name: pcap_file
   id: variable
   parameters:
-    comment: 'Ficheiro .pcap (linktype 127, radiotap), caminho absoluto calculado a
-      partir do próprio script: o GRC corre o .py dentro de flowgraphs/, por isso
-      um caminho relativo como results/... ia parar a flowgraphs/results/.'
-    value: __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))),
-      'results', 'wifi_frames.pcap')
+    comment: Ficheiro PCAP relativo à pasta flowgraphs
+    value: "'../results/wifi_frames.pcap'"
   states:
     bus_sink: false
     bus_source: false
@@ -425,10 +434,8 @@ blocks:
     affinity: ''
     alias: ''
     append: 'False'
-    channel_freq: 5.18e9
-    comment: 'Bloco de gr-wifi-extra (ver docs/wiki/Novo-bloco.md): escreve as tramas
-      que o parse_mac entrega num .pcap que o Wireshark abre. O parse_mac já entrega
-      a trama sem FCS, por isso Strip FCS = No.'
+    channel_freq: center_freq
+    comment: Escreve as tramas aceites pelo Decode MAC, que já retira o FCS.
     file: pcap_file
     strip_fcs: 'False'
   states:
@@ -481,7 +488,7 @@ connections:
 - [ieee802_11_decode_mac_0, out, ieee802_11_parse_mac_0, in]
 - [ieee802_11_frame_equalizer_0, '0', ieee802_11_decode_mac_0, '0']
 - [ieee802_11_parse_mac_0, out, network_socket_pdu_0, pdus]
-- [ieee802_11_parse_mac_0, out, wifi_pcap_sink_0, in]
+- [ieee802_11_decode_mac_0, out, wifi_pcap_sink_0, in]
 - [ieee802_11_sync_long_0, '0', blocks_stream_to_vector_0, '0']
 - [ieee802_11_sync_short_0, '0', blocks_delay_0_0, '0']
 - [ieee802_11_sync_short_0, '0', ieee802_11_sync_long_0, '0']

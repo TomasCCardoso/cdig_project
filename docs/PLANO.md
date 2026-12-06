@@ -18,20 +18,24 @@
 
 ## Hardware e capturas
 
-Até 2026-12-03 tudo o que estava marcado vinha de simulação; a Semana 1 passou a
-ter uma captura feita no próprio ADALM-PLUTO e o resto continua por confirmar com
-o módulo a correr sobre ela.
+A cadeia GNU Radio foi validada com a gravação do Moodle e com nove gravações
+feitas pelo ADALM-PLUTO. O [guião da demonstração](wiki/Demonstracao.md) descreve
+os resultados e os ensaios que ainda exigem acesso ao rádio.
 
 | Item | Estado |
 |---|---|
-| Captura do Moodle (`Sample1_20MHz_Channel36.bin`, 5,18 GHz) | [x] usada na Semana 1 |
+| Captura do Moodle (`Sample1_20MHz_Channel36.bin`, 5,18 GHz) | [x] usada na Semana 1 e descodificada de ponta a ponta no GNU Radio — [Demonstração](wiki/Demonstracao.md#1-captura-iq-conhecida) |
 | 10 lotes de 120 ms do Pluto em 2,437 GHz, 20 MSPS, ganho 40 dB, por USB (2026-12-03) | [x] |
+| Nove gravações da Biblioteca, Laboratório de Redes e Parque | [x] analisadas a 2,437 GHz e 20 MS/s, com ganho RX manual de 40 dB confirmado nos nove ficheiros — [Demonstração](wiki/Demonstracao.md#ensaio-com-as-gravações-do-pluto) |
 | `c[n]` e varrimento de `N_win` sobre a captura do Pluto | [x] — [Semana 1 §5.5](wiki/Week-01.md#5-resultados) |
 | Repetir com antena de 2,4 GHz e `--gain 30` (baixar o piso de 0,27) | [ ] |
-| Varrer o limiar (0,5 / 0,9) sobre a captura do Pluto | [ ] |
+| Varrer o limiar sobre a captura do Pluto | [x] contagem de patamares na [Semana 2](wiki/Week-02.md). Falta comparar as tags do GNU Radio e as tramas aceites |
 | Loopback TX→RX com as nossas tramas (FCS conhecido) | [ ] |
-| `pluto_rx.grc` a correr no GNU Radio (só validado com `check_grc.py`) | [ ] |
+| `pluto_rx.grc` a correr com rádio | [ ] gerou Python com o GRC 3.10.12; falta ligar o Pluto |
 | `projeto.grc` sobre uma captura do Pluto (tags e `.pcap`) | [ ] |
 | `.pcap` da cadeia, lido por um descodificador independente | [x] — [Semana 8](wiki/Week-08.md) |
-| Bloco novo de GRC para o `.pcap` (`wifi_pcap_sink`) | [x] construído e validado fora do GRC — [Novo-bloco](wiki/Novo-bloco.md) |
-| Captura do Pluto com um AP e o `.pcap` aberto no Wireshark | [ ] — `w08_mac.py --capture` |
+| Bloco novo de GRC para o `.pcap` (`wifi_pcap_sink`) | [x] instalado e executado no GNU Radio 3.10.12 com IQ sintético — [Novo-bloco](wiki/Novo-bloco.md) |
+| Captura do Pluto com um AP e o `.pcap` aberto no Wireshark | [ ] executar em bancada — [Demonstração](wiki/Demonstracao.md) |
+
+O [guião da demonstração](wiki/Demonstracao.md) reúne a reprodução IQ, a receção
+em direto, a verificação no Wireshark e o registo das variações de parâmetros.
