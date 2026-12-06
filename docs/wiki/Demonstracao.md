@@ -168,6 +168,5 @@ O PCAPNG guardado pelo Wireshark está na pasta local
 `ensaio_pluto/biblioteca_wireshark.pcapng`.
 
 ![Wireshark a receber as tramas da gravação da biblioteca por pipe](imagens/wireshark-reproducao-pluto.jpg)
-| Registar em bancada | | | | | | | | |
 
 [Captura do Wireshark por pipe](https://wiki.wireshark.org/CaptureSetup/Pipes)
