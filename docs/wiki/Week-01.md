@@ -120,7 +120,7 @@ Esta figura satura: com 12 531 patamares em 1 s, não é possível distinguir tr
 ### 5.5 Captura própria do ADALM-PLUTO (2,4 GHz, canal 6)
 
 A mesma cadeia, agora sobre amostras gravadas com o Pluto em vez da captura do
-Moodle. Material e parâmetros (ver [Pluto](Pluto.md#procedimento-b--um-ap-real-no-canal-36)):
+Moodle. Material e parâmetros da aquisição. [Guia do Pluto](Pluto.md#6-procedimento-b--um-ap-real-no-canal-36)
 
 | Parâmetro | Valor |
 |---|---|

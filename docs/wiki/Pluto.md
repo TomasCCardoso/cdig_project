@@ -231,12 +231,11 @@ file_sink_base :error: [::open] captures/pluto_rx.bin: No such file or directory
 RuntimeError: can't open file
 ```
 
-Por isso a variável `out_file` é um caminho absoluto calculado a partir do
-próprio script (`os.path.abspath(__file__)`), que funciona quer corras pelo GRC
-quer `python3 flowgraphs/pluto_rx.py` da raiz. Se preferires um caminho à mão,
-escreve o absoluto (`/home/…/cdig_project/captures/pluto_rx.bin`) e garante que
-a pasta existe: `mkdir -p captures`. O mesmo cuidado vale para o `File Source`
-do `projeto.grc`.
+No `pluto_rx.grc`, a variável `out_file` está definida como
+`../captures/pluto_rx.bin`, relativa à pasta `flowgraphs/`. Se o programa
+gerado for executado a partir de outra pasta, indicar um caminho absoluto
+e confirmar que a pasta de destino existe. Para aplicar as definições do
+`.grc` atual, gerar novamente o programa antes de o executar.
 
 ## 6. Procedimento B — um AP real no canal 36
 
@@ -467,15 +466,14 @@ redes vizinhas.
   0,6–0,75, com tráfego 802.11g visível apesar de a antena não cobrir 2,4 GHz.
   Isso confirma a leitura de que o ganho de 40 dB está alto: para comparar
   contagens com a captura do Moodle, repete com `--gain 30`.
-- **O que continua por correr:** todo o `pluto_rx.grc` (só validado
-  estruturalmente com `scripts/check_grc.py`, sem GNU Radio nesta bancada) e a
-  cadeia do `projeto.grc` com amostras do Pluto. A conversão `cs16`→`complex64`
-  e o buffer de loopback foram testados com dados sintéticos (três tramas: o
-  `plot_autocorr.py` encontrou os patamares; PSDU de 100 B, FCS `9b70d4f8`,
-  período de 1,16 ms).
-- **USB 2.0**: 20 MSPS contínuo não é possível sem perdas. As capturas são
-  janelas de 1–2 ms; para uma trama longa (1500 B ≈ 2,4 ms) pode ser preciso
-  apanhá-la em duas tentativas.
+- **Descodificação das gravações:** o GNU Radio recuperou 1 600 tramas no
+  conjunto das nove gravações feitas com o `pluto_rx.grc`. O Wireshark recebeu
+  523 durante a reprodução da primeira gravação da biblioteca. Falta testar
+  a entrada direta do Pluto no recetor, variar o ganho e executar o loopback
+  com dados conhecidos. [Ensaio com as gravações do Pluto](Demonstracao.md#ensaio-com-as-gravações-do-pluto)
+- **Transferência por USB:** a 20 MS/s, uma captura longa pode ter falhas
+  entre blocos. O tamanho do ficheiro dá a duração nominal das amostras
+  guardadas. Não confirma a continuidade da aquisição.
 - **Sem timestamps**: o Pluto não tem trigger nem PPS; não dá para alinhar
   capturas com um relógio externo nem medir intervalos entre tramas com rigor.
 - **Um só rádio**: no loopback, TX e RX partilham o cristal, por isso não vês

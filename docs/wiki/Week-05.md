@@ -20,7 +20,10 @@ Depois de o `Sync Long` ter alinhado e corrigido o CFO, sobra ainda uma fase com
 | Atualização de `ε_r` | 205–210 | `ε_r ← 0,9·ε_r + 0,1·er` |
 | Equalização | 213–214 | `ls::equalize(...)` |
 
-Os pilotos estão nas subportadoras **−21, −7, +7, +21** (índices 11, 25, 39 e 53 com o DC no índice 32) e são todos +1 no LTS; nos símbolos de dados levam a sequência de polaridade `p = POLARITY[(n−2) % 127]`, com o sinal do piloto de +21 invertido — é o `−p` da fórmula.
+Os pilotos estão nas subportadoras **−21, −7, +7 e +21**, nos índices 11, 25,
+39 e 53 da FFT centrada. No treino longo, os valores nessas posições são
+`[+1, −1, +1, +1]`. No SIGNAL e nos símbolos de dados, o módulo usa
+`p = POLARITY[(n−2) % 127]` com o padrão `[p, p, p, −p]`.
 
 ## 3. As equações
 
@@ -30,7 +33,11 @@ O módulo estima a fase comum como o argumento da soma dos quatro pilotos já co
 beta = arg( p·s₁₁ + p·s₂₅ + p·s₃₉ − p·s₅₃ )
 ```
 
-Como todos os pilotos valem `p` (com o sinal conhecido), `p·s_k = |H_k|·e^{j(φ+θ_k)}` e a soma tem fase `φ` se as magnitudes forem iguais. **Isto é a estimativa de máxima verosimilhança da fase comum** quando os quatro pilotos têm o mesmo peso: equivale a uma regressão linear com pesos iguais, sem necessidade de calcular a regressão. O guião fala em "regressão linear" porque, com pilotos de magnitudes diferentes (canal seletivo), a média pesada seria a solução correta; o módulo usa a soma simples, o que é exato para um canal plano e aproximado para um canal seletivo.
+Depois de corrigir a polaridade, o módulo soma os pilotos no plano complexo.
+O ângulo dessa soma dá uma estimativa da fase comum. Pilotos de maior
+amplitude têm mais influência na soma. O artigo descreve um ajuste linear
+da fase em função da frequência. No módulo, a correção da fase comum e a
+compensação do desvio de amostragem são calculadas em passos distintos.
 
 O erro residual `er` compara os pilotos com os do símbolo anterior:
 
@@ -77,13 +84,19 @@ Leitura:
 
 ## 6. Problemas e soluções
 
-- **A soma dos pilotos só é ótima com canal plano.** Num canal seletivo, `|H_k|` difere entre pilotos e a soma simples pesa mais os pilotos fortes: a fase estimada fica enviesada. Uma média pesada por `|H_k|` (ou a regressão linear do guião) reduziria o erro. O módulo não o faz.
+- **Influência do canal nos pilotos.** Num canal seletivo, diferenças de
+  amplitude e fase entre pilotos alteram a contribuição de cada um para a
+  estimativa comum. O ensaio desta semana mede o efeito de CFO residual em
+  simulação.
 - **`p` depende do índice do símbolo.** Se a contagem de símbolos se atrasar uma unidade (por exemplo por uma trama perdida), `POLARITY` fica desfasada e a fase estimada roda ±90° ou 180°. Como a sequência tem 127 entradas, o desfasamento só se deteta pela falha da paridade do SIGNAL.
 - **`beta` está limitado a (−π, π].** Para desvios grandes a fase "dá a volta" e é preciso desdobrá-la (`np.unwrap`) para ver a tendência — foi o que se fez na figura.
 
 ## 7. Conclusão
 
-A correção de fase do `gr-ieee802-11` é uma malha simples e eficaz: a fase comum vem do argumento da soma dos quatro pilotos e o erro residual alimenta a compensação de amostragem. Em simulação, é ela que permite descodificar tramas com CFO residual de dezenas de kHz: sem ela o EVM sobe de 0,10 para 0,80. A diferença para a "regressão linear" do guião é o peso dado a cada piloto, que só importa com canais seletivos.
+O `gr-ieee802-11` obtém a fase comum a partir dos quatro pilotos e usa o
+erro residual para atualizar a compensação de amostragem. No ensaio a
+3 kHz de CFO residual, o EVM publicado passou de cerca de 0,81 sem correção
+para 0,10 com correção.
 
 ### Pontos em aberto (para a Semana 6)
 

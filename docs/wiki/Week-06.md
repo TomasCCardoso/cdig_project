@@ -19,7 +19,7 @@ O `frame_equalizer` recebe do `Sync Long` símbolos de 64 amostras já sem prefi
 | 1 (segundo LTS) | 35–47 | `d_H[i] = (d_H[i] + in[i]) / (2·LONG[i])`, ignorando DC e guardas; estima também a SNR |
 | ≥ 2 (dados) | 52–66 | `symbols[c] = in[i] / d_H[i]` para as 48 subportadoras de dados e decisão dura |
 
-A equação é a do paper:
+A estimativa LS usada no módulo é a seguinte:
 
 ```
 H[k] = (Y₁[k] + Y₂[k]) / (2·L[k])
@@ -125,7 +125,9 @@ A paridade é o primeiro a passar (é um único bit, com 50 % de hipóteses de p
 
 ## 7. Limitações do equalizador (o que diz o paper)
 
-O paper (secção 2.6) é explícito: *"the current implementation … assumes the magnitude of the carriers to be sinc-shaped … currently restricts our receiver to BPSK and QPSK modulations"*. Em termos práticos:
+O protótipo do artigo estimava a amplitude por uma aproximação em sinc e
+estava limitado a BPSK e QPSK. O equalizador LS do módulo estudado neste
+projeto tem as seguintes limitações.
 
 - `H[k]` é estimado apenas nos 52 subportadoras usadas e assumido constante durante a trama. Um canal que varie durante os 4 µs de um símbolo (ou entre os dois LTS) não é seguido.
 - A SNR de `ls.cc` assume que `Y₁ − Y₂` é só ruído. Com CFO residual ou canal variável, essa diferença contém sinal e a SNR é subestimada.
@@ -134,7 +136,13 @@ O paper (secção 2.6) é explícito: *"the current implementation … assumes t
 
 ## 8. Conclusão
 
-O `frame_equalizer` fecha a parte de PHY que o projeto cobre até à Semana 6: estima o canal com os dois LTS, corrige fase e amostragem com os pilotos, equaliza as 48 subportadoras e entrega 48 bits por símbolo. O primeiro símbolo útil é o SIGNAL, que diz a taxa e o comprimento da trama; a partir daí o módulo sabe quantos símbolos ler e com que constelação. Em simulação, as oito taxas descodificam corretamente até ~12 dB e o payload de taxa 1/2 sai sem erros a 30 dB.
+O `frame_equalizer` estima o canal com os dois LTS, aplica as correções de
+fase e amostragem e equaliza as 48 subportadoras de dados. A saída para o
+`decode_mac` contém 48 índices de constelação por símbolo OFDM. Cada índice
+representa um ou mais bits, conforme a modulação. Ao descodificar o
+SIGNAL, o módulo obtém a taxa e o comprimento necessários para processar o
+payload. O ensaio das oito taxas foi feito em simulação. O varrimento de
+SNR mede a degradação do SIGNAL à medida que o ruído aumenta.
 
 ### Pontos em aberto (para a Semana 7)
 

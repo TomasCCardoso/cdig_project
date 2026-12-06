@@ -12,22 +12,22 @@
 - Fechar a lacuna do `.pcap` no GNU Radio com um bloco novo
   ([Novo-bloco](Novo-bloco.md)).
 
-O que **não** se pode fazer aqui: não há USRP nem AP à vista, portanto a
-comparação com o Wireshark a correr sobre tráfego real fica para quem tiver a
-captura. O que está medido é a cadeia completa do modelo e um `.pcap` real (lido
-de volta por um descodificador independente, o `scapy`).
+As experiências desta página usam tramas sintéticas e verificam a saída
+PCAP do modelo com o Scapy. Os ensaios posteriores em GNU Radio descodificaram
+o IQ gravado do Moodle e do Pluto. Esses resultados estão no
+[guião da demonstração](Demonstracao.md).
 
 ## 2. O que o módulo faz depois do FCS
 
 | Passo | O que faz | Onde |
 |---|---|---|
 | `decode_mac` entrega o PSDU | `psdu_size − 4` bytes — a trama MAC **sem** o FCS | `decode_mac.cc:155` (Semana 7) |
-| `parse_mac` lê o cabeçalho | tipo/subtipo, endereços, sequência; acrescenta tags (`frame bytes`, endereços) e entrega o PDU ao MAC | bloco `ieee802_11_parse_mac` |
-| Saída | `Socket PDU` (TCP) ou um sink que escreva um `.pcap` | `flowgraphs/projeto.grc` |
+| `parse_mac` lê o cabeçalho | Interpreta campos do cabeçalho e pode acrescentar metadados ao PDU | bloco `ieee802_11_parse_mac` |
+| Saída PCAP | Exporta diretamente as tramas aceites pelo `decode_mac` | `flowgraphs/projeto_pcap.grc` |
 
-É este último passo que faltava: o `Socket PDU` serializa `pmt`, não é um `.pcap`,
-e o `wireshark_connector` do `gr-foo` obriga a mais uma dependência. O bloco
-[wifi_pcap_sink](Novo-bloco.md) faz só essa conversão.
+O `Socket PDU` envia bytes pelo TCP. Para o Wireshark, o
+[`wifi_pcap_sink`](Novo-bloco.md) escreve o cabeçalho PCAP, o radiotap e
+um registo por trama.
 
 ## 3. O cabeçalho, campo a campo
 
@@ -170,14 +170,14 @@ Leitura:
   `Sync Short` funciona com muito menos SNR do que o payload, e é o FCS que
   separa. É o mesmo desequilíbrio que a Semana 7 mediu no CRC.
 
-## 7. Experiência 4 — o caminho *over the air*
+## 7. Experiência 4 — descodificação de um ficheiro IQ
 
 `--capture` faz o mesmo sobre uma captura: `c[n]`, deteção com os estados
 SEARCH/COPY, descodificação de cada deteção (`Sync Long` → equalizador → SIGNAL
 → PSDU), FCS, e as tramas válidas vão para `results/w8_air.pcap`.
 
-Testado com uma captura sintética de 13 201 amostras (0,7 ms, QPSK 1/2, 18 dB,
-−7 kHz de CFO, dois percursos):
+Saída da versão original do ensaio com uma captura sintética de 13 201
+amostras (0,7 ms, QPSK 1/2, 18 dB, −7 kHz de CFO e dois percursos):
 
 ```
 4) Captura real: /tmp/synth.bin
@@ -202,7 +202,7 @@ Numa captura do Pluto:
 ```bash
 python3 scripts/pluto_capture.py --freq 2437e6 --seconds 3
 python3 scripts/w08_mac.py --capture captures/pluto_2437MHz_20msps_b0.bin \
-    --max-samples 4000000
+    --freq 2437e6 --max-samples 4000000
 ```
 
 Cuidados: a captura tem de ser `complex64` (o que o `pluto_capture.py` grava);
@@ -244,11 +244,10 @@ UDP — e sai num `.pcap` que outro descodificador lê sem avisos. Em simulaçã
 FCS e os campos do MAC coincidem sempre (480 tramas em 24 pontos), o que
 confirma que o CRC é a única porta fiável da cadeia.
 
-O que falta é o que precisa de hardware e de um AP: abrir o `.pcap` no Wireshark
-num PC, correr o `--capture` sobre uma captura do Pluto e comparar os endereços
-com os de um telefone associado à mesma rede. O bloco
-[wifi_pcap_sink](Novo-bloco.md) deixa essa comparação a um *drag and drop* no
-`projeto.grc`.
+Na validação com IQ gravado, o flowgraph exportou 80 tramas do Moodle na
+configuração de referência. Na primeira gravação da biblioteca, o Wireshark
+recebeu 523 tramas durante a reprodução. O teste com o Pluto ligado durante
+a apresentação fica por realizar. [Guião da demonstração](Demonstracao.md)
 
 ## 10. Ficheiros
 
@@ -260,8 +259,8 @@ com os de um telefone associado à mesma rede. O bloco
 - Bloco: `gr-wifi-extra/` — ver [Novo-bloco](Novo-bloco.md)
 - Validador do bloco: `scripts/check_block.py`
 - Figuras e dados: `results/w8_snr.{csv,png}`, `results/w8_frames.pcap`
-- No GNU Radio: `flowgraphs/projeto_pcap.grc` (o `projeto.grc` com o bloco
-  ligado ao `parse_mac`) — [Flowgraphs §2.1](Flowgraphs.md)
+- No GNU Radio, o `flowgraphs/projeto_pcap.grc` liga o bloco PCAP
+  diretamente ao `decode_mac`. [Flowgraphs](Flowgraphs.md)
 - Código do módulo citado: `lib/decode_mac.cc:155` (entrega sem FCS),
   bloco `ieee802_11_parse_mac`
 
@@ -273,5 +272,6 @@ com os de um telefone associado à mesma rede. O bloco
 - [x] Fração de tramas com FCS e com campos do MAC corretos, por SNR.
 - [x] Caminho `--capture` para uma captura real, com o FCS a filtrar deteções falsas.
 - [ ] Correr `--capture` sobre uma captura do Pluto com um AP a transmitir.
-- [ ] Abrir o `.pcap` no Wireshark e comparar com a rede real.
+- [x] Visualizar no Wireshark tramas recuperadas de gravações IQ reais.
+- [ ] Testar a receção com o Pluto ligado durante a demonstração.
 - [x] Bloco novo de GRC para o `.pcap` ([Novo-bloco](Novo-bloco.md)).

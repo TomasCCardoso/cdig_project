@@ -216,7 +216,9 @@ trama), mas descer para 0,3 multiplica as tags por trama sem ganhar tramas, e
 subir para 0,9–0,95 perde tramas a baixa SNR. A demonstração de falha mostrou que um
 interferente periódico de 16 amostras produz `c[n] ≈ 1` e 13 tags em 6 000
 amostras, e que o fim abrupto de um burst leva `c[n]` a 9,4×10⁴. O critério é,
-portanto, necessário mas não suficiente: quem valida a trama é o `Sync Long`.
+portanto, um indicador de que pode existir uma trama. O `Sync Long` procura
+o treino longo para sincronizar os símbolos. A verificação de integridade da
+trama ocorre no `decode_mac`, através do FCS.
 
 Na captura do Pluto (secção 4.1) o limiar mostra o mesmo compromisso
 qualitativo — 29 671 patamares a 0,3 contra 5 500 a 0,8 em 200 ms — mas a

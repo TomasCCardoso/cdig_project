@@ -1,9 +1,8 @@
 # Relatório do trabalho — Semanas 1 a 8
 
-Documento de síntese do que foi feito no recetor IEEE 802.11a em GNU Radio
-(`gr-ieee802-11`, Bloessl et al., SRIF'13): o que foi estudado, o que foi medido,
-como se reproduz, o que ficou por confirmar — e um guia prático para repetir
-tudo no GNU Radio.
+Este relatório resume as experiências com o recetor IEEE 802.11a em GNU Radio
+(`gr-ieee802-11`, Bloessl et al., SRIF'13), os resultados obtidos e os
+procedimentos para os reproduzir.
 
 As páginas detalhadas estão na wiki: [Home](wiki/Home.md) e
 [Semana 1](wiki/Week-01.md) a [Semana 8](wiki/Week-08.md), mais o bloco novo de
@@ -22,47 +21,34 @@ GRC em [Novo-bloco](wiki/Novo-bloco.md). Este documento é a vista de conjunto.
 | 5 | Correção de fase (sec. 2.5) | `beta`/`er` no código, linearidade com o CFO residual, EVM com e sem correção | [x] |
 | 6 | Equalização e SIGNAL (sec. 2.6–2.7) | Equalizador LS, as 8 taxas descodificadas, canal seletivo, SNR mínima do SIGNAL | [x] |
 | 7 | Payload completo (sec. 2.8) | Descrambling, FCS (CRC-32) e PSDU byte a byte; *puncturing* e as oito taxas; BER e aceitação do CRC por SNR | [x] |
-| 8 | Over the air + Wireshark (sec. 3) | Cabeçalho MAC e IEs na cadeia completa, `.pcap` verificado por um descodificador independente, `--capture` para capturas reais, bloco de GRC para o `.pcap` | [x] |
+| 8 | MAC e Wireshark (sec. 2.8 e 3) | Exportação de tramas MAC e visualização no Wireshark durante a reprodução de uma gravação do Pluto | [x] |
 
-Tudo o que está marcado foi medido **em simulação**, com um modelo NumPy que
-replica o módulo bloco a bloco, sobre a captura do Moodle
-(`Sample1_20MHz_Channel36.bin`, 5,18 GHz). **As tags e o `frame_start` do módulo
-a correr ainda não foram comparados com o modelo** — essa é a dívida do trabalho
-até à Semana 7 e está listada na secção 7.
+As experiências semanais combinam simulações em NumPy com análises de IQ
+gravado. Na Semana 1, a captura do Moodle permitiu validar `c[n]` contra o
+GNU Radio. Dez lotes de 120 ms gravados com um ADALM-PLUTO a 2,437 GHz,
+20 MS/s e 40 dB permitiram comparar a autocorrelação em condições diferentes.
 
-A exceção é a Semana 1, que passou a ter uma segunda captura, gravada com
-hardware próprio: 10 lotes de 120 ms de um **ADALM-PLUTO** em **2,437 GHz (canal
-6)**, 20 MSPS e ganho 40 dB, por USB, com o `scripts/pluto_capture.py`
-(2026-12-03). O `c[n]` mostra tramas, mas com um piso de ruído 1,7× mais alto do
-que na captura do Moodle (secção 5.1).
-
-**Não foi necessário alterar o `gr-ieee802-11`.** As Semanas 1–6 usam o módulo
-como está; o que se acrescenta são `File Sink`s, `QT` sinks, `Tag Debug` e as
-flags `debug`/`log` dos blocos. Tudo o que se segue é software de análise em
-Python, fora do GNU Radio.
+Nos ensaios de ponta a ponta, o GNU Radio recuperou 80 tramas da gravação
+do Moodle na configuração de referência e 1 600 tramas no conjunto das
+nove gravações do Pluto. O Wireshark mostrou 523 tramas durante a reprodução
+da primeira gravação da biblioteca. O [guião da demonstração](wiki/Demonstracao.md)
+documenta estes ensaios. A secção 7 identifica as comparações por tag ainda
+pendentes.
 
 ---
 
 ## 2. Como foi feito
 
-O guião pede experiências sobre uma captura (`Sample1_20MHz_Channel36.bin`) e um
-USRP. Sem USRP, a alternativa honesta é construir um **modelo de referência** do
-PHY: gerar a trama 802.11a em NumPy e aplicar-lhe, função a função, o que o
-código C++ do módulo faz. Foi o método já usado na Semana 1, onde o modelo de
-`c[n]` foi validado contra a saída do flowgraph com erro médio absoluto de
-2,9×10⁻⁸ e desfasamento de 0 amostras.
+O modelo NumPy gera tramas 802.11a e permite variar o ruído, o desvio de
+frequência e o canal em condições controladas. A secção 4 e as páginas
+semanais indicam os blocos correspondentes no `gr-ieee802-11`. Na Semana 1,
+o `c[n]` do modelo foi comparado com a saída do GNU Radio, com um erro médio
+absoluto de 2,9 × 10⁻⁸ e desfasamento de 0 amostras.
 
-A partir de 2026-12-03 há também capturas próprias: um ADALM-PLUTO a 2,4 GHz
-(Pluto, secção 5.1). O que continua a faltar não é a captura, é o `projeto.grc`
-corrido sobre ela e as tags lidas no `Tag Debug` (secção 7).
-
-A regra seguida foi simples: **cada número do modelo vem de uma linha do
-módulo**, e o modelo não inventa nada que o módulo não faça. As referências estão
-citadas nas páginas da wiki e na tabela da secção 4.
-
-Foi tudo baseado no `master` de `bastibl/gr-ieee802-11` (clonado e lido, não
-modificado), e não no paper: onde o paper e o código divergem, o relatório segue o
-código e diz porquê (o caso mais claro é o dos bits do RATE, secção 6.3).
+O GNU Radio usa o módulo `gr-ieee802-11` sem modificações. Os ensaios com
+gravações usam a cadeia do módulo até ao descodificador MAC e o bloco
+`wifi_pcap_sink` para exportar as tramas. Os valores de configuração e as
+contagens deste percurso estão no [guião da demonstração](wiki/Demonstracao.md).
 
 ### 2.1 Limitações do método
 
@@ -98,20 +84,25 @@ veria com o módulo.
 | `scripts/w07_payload.py` | Semana 7: PSDU completo, descrambling, FCS, BER e aceitação do CRC |
 | `scripts/w07_puncturing.py` | Puncturing: padrões, invertibilidade, as oito taxas e custo em SNR |
 | `scripts/w08_mac.py` | Semana 8: tramas MAC, `.pcap` para o Wireshark e o caminho over the air |
+| `scripts/rx_gnuradio.py` | Recetor GNU Radio para gravações IQ, com opção de entrada direta do Pluto e saída PCAP |
+| `scripts/check_grc.py` | Validação estrutural dos flowgraphs |
 | `scripts/check_block.py` | valida um bloco de GRC (`.block.yml` + módulo Python) sem instalar o GRC |
 
-Todos correm com `python3 scripts/<nome>.py` a partir da raiz do repositório e
-escrevem em `results/`. Verificado em 2026-12-01 com numpy 2.5.5 e
-matplotlib 3.11.2: os seis scripts que não precisam da captura terminam com
-código 0 e regeneram as suas figuras e CSVs (`plot_autocorr.py` é o único que
-precisa de `captures/Sample1_20MHz_Channel36.bin`).
+Executar os scripts a partir da raiz do repositório. As experiências de
+simulação escrevem em `results/`. O `plot_autocorr.py` lê uma gravação IQ e
+o `rx_gnuradio.py` recebe o caminho de entrada e o destino PCAP por argumentos.
 
 ### 3.2 Resultados
 
-31 ficheiros na raiz de `results/`: 15 figuras, 15 CSVs (`w1_*` a `w8_*`) com os
-números exatos de cada tabela da wiki e um `.pcap` (`w8_frames.pcap`), mais as
-figuras e o CSV da captura do Pluto em `results/pluto/` (três figuras e um CSV,
-gerados pelo `plot_autocorr.py`).
+O diretório `results/` contém figuras, CSV e dois PCAPs sintéticos.
+`results/pluto/` reúne as figuras e o CSV da análise de autocorrelação com
+o Pluto. Os CSV e PCAP dos ensaios de ponta a ponta com as gravações ficaram
+nas pastas locais `ensaio_moodle/` e `ensaio_pluto/`.
+
+Os CSV e as figuras semanais preservam os resultados dos ensaios originais.
+O modelo foi corrigido depois de esses ficheiros serem gerados. A regeneração
+com o código atual altera alguns valores, incluindo contagens de falsos
+positivos na Semana 2. As tabelas da secção 5 usam os ficheiros versionados.
 
 ### 3.3 Documentação
 
@@ -237,7 +228,8 @@ com 0,4; 0–6 com 0,5–0,6, a subir com a SNR; 0–2,75 com 0,7–0,9).
 - **Falha demonstrada:** um interferente periódico de 16 amostras (que não é um
   preâmbulo) produz `c[n] ≈ 1` e 13 tags em 6 000 amostras; o fim abrupto de um
   burst de ruído leva `c[n]` a 9,4×10⁴ e gera uma tag onde não há trama. O
-  critério é necessário mas não suficiente — quem valida é o `Sync Long`.
+  `Sync Short` sinaliza candidatos. O `Sync Long` sincroniza os símbolos e o
+  `decode_mac` verifica a integridade da trama através do FCS.
 - **Na captura do Pluto** (200 ms, 2,4 GHz, ganho 40 dB) o mesmo varrimento dá
   29 671 patamares a 0,3, 16 430 a 0,5, 5 500 a 0,8 e 1 472 a 0,95, com
   `min_plateau` = 2; `c[n]` passa de 1 fora dos patamares (1,32 a 0,95). A
@@ -280,10 +272,9 @@ com 0,4; 0–6 com 0,5–0,6, a subir com a SNR; 0–2,75 com 0,7–0,9).
 | 15 kHz | 0,145 | 0,745 | 807,5° |
 | 30 kHz | 0,243 | 0,821 | 1 616,1° |
 
-- `beta = arg(p·s₁₁ + p·s₂₅ + p·s₃₉ − p·s₅₃)` é a estimativa de máxima
-  verosimilhança da fase comum **com pilotos de igual magnitude**; a "regressão
-  linear" do guião seria a média pesada por `|H_k|`, que só importa com canal
-  seletivo.
+- `beta = arg(p·s₁₁ + p·s₂₅ + p·s₃₉ − p·s₅₃)` estima a fase comum a
+  partir da soma complexa dos pilotos após a correção da sua polaridade.
+  O módulo compensa o desvio de amostragem num passo separado.
 - `beta` cresce linearmente com o índice do símbolo, com a inclinação
   `2π·Δf·80/Fs` (161,6° aos 3 kHz, 1 616° aos 30 kHz) — confirma a origem no CFO
   residual e permite estimá-lo a partir dos pilotos.
@@ -336,7 +327,7 @@ Três resultados que valem por si:
   sempre; com descrambling, 0,000. O estado do scrambler não é a semente do
   transmissor: os 7 primeiros bits transmitidos são o feedback do LFSR, e o que
   o recetor lê (0x36 para a semente 0x5D) já é o estado depois de 7 desvios.
-- **O CRC nunca aceitou uma trama errada:** em 270 tramas medidas, `fcs_ok` e
+- **Nenhuma trama errada passou o CRC neste ensaio.** Em 270 tramas medidas, `fcs_ok` e
   `payload_ok` coincidem sempre; nas 35 tramas com erros a SNR baixa, nenhuma
   passou (probabilidade de falso positivo 2⁻³²).
 - **O comprimento manda na probabilidade de passar:** a 12 dB, tramas de 20
@@ -450,44 +441,25 @@ gravações foram feitas a 40 dB. Os estados estão em [PLANO.md](PLANO.md).
 
 ## 8. Guia prático de GNU Radio
 
-Esta secção é para quem vai pegar no GNU Radio e repetir/verificar o trabalho. A
-ordem é a de utilização real: instalar, correr, espiar, capturar.
+Esta secção descreve a instalação, os parâmetros do recetor e as ferramentas
+para observar cada etapa da cadeia.
 
 ### 8.1 Instalação e primeiro teste
 
 ```bash
-# 1. GNU Radio (Ubuntu/Debian)
-sudo apt install gnuradio gnuradio-dev cmake build-essential libboost-all-dev \
-                 liblog4cpp5-dev libuhd-dev uhd-host python3-numpy
-
-# 2. gr-foo — dependência do módulo (Wireshark connector, packet_pad)
-git clone https://github.com/bastibl/gr-foo && cd gr-foo
-mkdir build && cd build && cmake .. && make -j"$(nproc)" && sudo make install && sudo ldconfig
-
-# 3. gr-ieee802-11
-git clone https://github.com/bastibl/gr-ieee802-11 && cd gr-ieee802-11
-git checkout master        # maint-3.8/3.9/3.10 conforme a versão do GNU Radio
-mkdir build && cd build && cmake .. && make -j"$(nproc)" && sudo make install && sudo ldconfig
-
-# 4. Memória partilhada: o TX guarda a trama inteira em buffers
-sudo sysctl -w kernel.shmmax=2147483648
-
-# 5. volk_profile uma vez (faz diferença a 20 Msps)
-volk_profile
+# GNU Radio 3.10 num sistema Ubuntu ou Debian
+sudo apt install gnuradio gnuradio-dev cmake build-essential python3-numpy
+git clone --branch maint-3.10 https://github.com/bastibl/gr-ieee802-11.git
+cmake -S gr-ieee802-11 -B gr-ieee802-11/build
+cmake --build gr-ieee802-11/build --parallel
+sudo cmake --install gr-ieee802-11/build
+sudo ldconfig
 ```
 
-Dois passos que se esquecem sempre:
-
-- A **hierarquia `wifi_phy_hier`** não é instalada pelo `make install`. Abrir
-  `examples/wifi_phy_hier.grc` no GNU Radio Companion e gerar; o bloco fica em
-  `~/.grc_gnuradio/`.
-- Se o GRC disser `Block key "ieee802_11_..." not found`, o prefixo do `cmake` é
-  diferente do do GNU Radio — apontar o GRC para o sítio certo em
-  `~/.gnuradio/config.conf`.
-
-**Primeiro teste, sem hardware:** abrir `examples/wifi_loopback.grc` e correr. Se
-aparecerem pacotes descodificados na consola, a instalação está boa. Só depois
-vale a pena ligar o USRP.
+Depois de instalar o módulo, seguir a [preparação da demonstração](wiki/Demonstracao.md#preparação)
+para instalar o `wifi_pcap_sink`. Se o GRC não encontrar os blocos, verificar
+o prefixo de instalação e o `GRC_BLOCKS_PATH`. O primeiro teste pode ser feito
+com o [ensaio sintético](wiki/Demonstracao.md#ensaio-já-reproduzido).
 
 ### 8.2 O flowgraph do projeto
 
@@ -504,7 +476,8 @@ importantes:
 | `WiFi Sync Long` | `sync_length` | `240` | Tem de ser igual ao `Delay` da segunda entrada |
 | `Stream to Vector` → `FFT` | 64, `shift=True` | — | Domínio da frequência com DC no índice 32 |
 | `WiFi Frame Equalizer` | `algo`, `freq`, `bw` | `LS`, `5.18e9`, `20e6` | `freq` e `bw` só servem para converter fase em erro de amostragem |
-| `Socket PDU` | TCP server, porta | `12345` | Saída dos pacotes para o Wireshark |
+| `Socket PDU` | Servidor TCP, porta | `12345` | Envia os bytes das tramas no ramo `parse_mac` |
+| `wifi_pcap_sink` em `projeto_pcap.grc` | `file`, `channel_freq` | `pcap_file`, `center_freq` | Exporta para PCAP as tramas aceites pelo `decode_mac` |
 
 Cuidado com um detalhe do exemplo do módulo: no `wifi_rx.grc` a soma móvel do
 ramo da potência tem `window_size + 16` taps, para que `p[n]` cubra as mesmas
@@ -522,9 +495,10 @@ python3 flowgraphs/projeto.py          # gerado pelo GRC; precisa de DISPLAY só
 ### 8.3 Ver o que acontece: as três ferramentas
 
 **a) Sinks de tempo e constelação.** `QT GUI Time Sink` (complexo) à saída do
-`Sync Short` mostra o STF a entrar; `QT GUI Constellation Sink` à saída do
-`frame_equalizer` (48 símbolos por vector) mostra BPSK/QPSK/16-QAM conforme a
-taxa. Sem `DISPLAY`, substituir por `File Sink`.
+`Sync Short` mostra o preâmbulo curto. Para observar a constelação, usar a
+porta de mensagens `symbols` do `frame_equalizer`, que entrega os 48 pontos
+complexos equalizados. A saída de fluxo do mesmo bloco contém 48 índices de
+constelação por símbolo OFDM para o `decode_mac`.
 
 **b) `Tag Debug`.** É a ferramenta mais útil e a menos usada. Liga-se a uma stream
 e imprime cada tag com o índice da amostra:
@@ -564,19 +538,13 @@ Três cuidados que estragam a captura sem dar erro:
 - **Offset de DC e ruído de fase.** São o que o `Sync Short` vê antes da trama;
   não impedem a descodificação, mas explicam `c[n]` acima do esperado.
 
-### 8.5 Over the air até ao Wireshark
+### 8.5 Do GNU Radio ao Wireshark
 
-1. `WiFi Decode MAC` → `Wireshark Connector` (gr-foo) → `Socket PDU` (TCP client,
-   `127.0.0.1:12345`). O `WiFi Parse MAC` é opcional (imprime endereços).
-2. No PC: `nc -l 12345 > captura.pcap` e abrir o ficheiro no Wireshark (ou,
-   para ver em direto, ligar o stdin do Wireshark ao socket: `wireshark -k -i -`
-   com o `nc` a alimentar a entrada). O conector emite um PDU por pacote, com o
-   cabeçalho 802.11 — o Wireshark disseciona-o.
-3. Ficar à escuta de um AP próximo, no canal certo (`Center freq` = 5,18 GHz para
-   o 36; 2,412 GHz para o 1 em 802.11g).
-
-Se aparecerem pacotes na consola mas nada no Wireshark, o problema é quase sempre
-a porta do `Socket PDU` ou o sentido dos conectores.
+Em `projeto_pcap.grc`, o `decode_mac` verifica o FCS e passa a trama ao
+`wifi_pcap_sink`. O bloco escreve o cabeçalho PCAP, o radiotap e um registo
+por trama. Para visualizar enquanto a gravação é processada, iniciar o
+Wireshark com o pipe antes de arrancar o recetor. Os comandos e os resultados
+estão no [guião da demonstração](wiki/Demonstracao.md#2-reprodução-de-iq-com-atualização-ao-vivo).
 
 ### 8.6 Como comparar o modelo com o módulo
 
@@ -604,7 +572,7 @@ ao resto.
 | `O` no console | CPU não acompanha 20 Msps | fechar sinks, `volk_profile`, menos blocos de debug |
 | `Block key ... not found` | prefixo do `cmake` ≠ do GNU Radio | corrigir `~/.gnuradio/config.conf` |
 | `wifi_phy_hier` em falta | hierarquia não gerada | abrir `examples/wifi_phy_hier.grc` no GRC e gerar |
-| PDU não chega ao Wireshark | porta/sentido do `Socket PDU` | servidor 12345 no flowgraph, `nc` à escuta no PC |
+| Tramas não aparecem no Wireshark | PCAP ou pipe diferente do usado pelo recetor | Confirmar que o Wireshark lê o destino configurado no `wifi_pcap_sink` |
 
 ---
 
@@ -664,10 +632,9 @@ viés de 2,7 kHz e a obrigatoriedade de `Delay = sync_length`), 5.6 (a inversão
 dos bits do RATE) e 5.7 (a cauda antes do padding, o estado implícito do
 scrambler e o CRC por resíduo).
 
-A captura própria já mostrou que a deteção por autocorrelação funciona fora do
-modelo: num ~1 s de amostras do Pluto em 2,437 GHz o `c[n]` tem a mesma forma do
-Moodle, com um piso mais alto porque o ganho de 40 dB satura o ADC e o canal 2,4
-GHz é mais ruidoso (secção 5.1). O que falta é confirmar o resto da cadeia com o
-módulo a correr sobre essas amostras — não mais teoria. O guia da secção 8 existe
-precisamente para isso: cada verificação da secção 7 tem ali o bloco, o parâmetro
-e a tag que a fecham.
+A cadeia GNU Radio foi validada de ponta a ponta com as gravações do Moodle
+e do Pluto. A gravação do Moodle também permitiu medir o efeito de variar o
+limiar e a janela sobre o mesmo sinal. No Pluto, as nove gravações usaram o
+mesmo ganho manual de 40 dB, pelo que a diferença entre locais não permite
+medir o efeito desse parâmetro. A receção durante a apresentação e a
+comparação entre ganhos ficam para um ensaio em bancada.

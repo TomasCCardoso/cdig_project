@@ -1,4 +1,4 @@
-# Demonstração e ensaio em bancada
+# Demonstração do recetor com gravações IQ
 
 ## Preparação
 
@@ -45,7 +45,7 @@ python3 scripts/rx_gnuradio.py --iq captures/demo_sintetica.bin \
 ```
 
 Num teste separado, o TShark recebeu um beacon através do pipe enquanto o
-escritor ainda tinha o PCAP aberto. A demonstração com o Pluto fica por realizar.
+escritor ainda tinha o PCAP aberto.
 
 ## 1. Captura IQ conhecida
 
@@ -129,16 +129,17 @@ python3 scripts/rx_gnuradio.py --realtime \
   --freq 2437e6 --pcap /tmp/PASTA_MOSTRADA/wifi.pcap
 ```
 
-Pode fazer-se o mesmo ensaio com `tshark -n -l -i "$demo_pipe"`. Para
-apresentar, indicar que o Pluto fez a aquisição anteriormente e que a demo
-mostra o processamento e a visualização durante a reprodução. O requisito
-de receção pelo ar durante a apresentação corresponde ao ensaio seguinte.
+O mesmo ensaio pode ser feito com `tshark -n -l -i "$demo_pipe"`. O Pluto
+adquiriu previamente o sinal pelo ar. Durante a demonstração, o GNU Radio
+descodifica a gravação e o Wireshark apresenta as tramas à medida que chegam
+pelo pipe. A receção com o Pluto ligado durante a apresentação e a comparação
+entre ganhos físicos ficam por realizar.
 
 ### Ensaio com as gravações do Pluto
 
 Foram analisadas as nove gravações entregues na pasta
 `wifi_FEUPParkingLot_3_dez_2026_3`. Cada ficheiro contém 65 536 000 posições
-`complex64`, equivalentes a 3,2768 s de amostras a 20 MS/s. O colega confirmou
+`complex64`, equivalentes a 3,2768 s de amostras a 20 MS/s. O operador confirmou
 que alterou apenas o número de amostras em `pluto_rx.grc`. Nas nove gravações
 usou 2,437 GHz (canal 6), 20 MS/s e ganho RX manual de 40 dB. A variável
 `bandwidth` estava definida em 20 MHz e a fonte Pluto usava o filtro em modo

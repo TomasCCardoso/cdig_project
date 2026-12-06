@@ -6,11 +6,10 @@ o Wireshark abre como 802.11.
 
 ## Porquê
 
-O `flowgraphs/projeto.grc` termina num `Socket PDU`, e um socket PDU não é um
-`.pcap`: o que sai é a serialização `pmt`, com metadados. O `wireshark_connector`
-do `gr-foo` faz a conversão, mas obriga a mais uma dependência. Este bloco faz
-exatamente o que falta e nada mais — 12 bytes de radiotap (canal e OFDM), o
-cabeçalho do pcap e as tramas, à medida que chegam.
+O `Socket PDU` em `flowgraphs/projeto.grc` envia os bytes das tramas pelo TCP.
+O `wifi_pcap_sink` escreve um cabeçalho PCAP, 12 bytes de radiotap por
+trama e os respetivos registos. O Wireshark pode ler essa saída de um ficheiro
+ou de um pipe à medida que as tramas chegam.
 
 ## Instalar
 
@@ -18,8 +17,7 @@ cabeçalho do pcap e as tramas, à medida que chegam.
 cd gr-wifi-extra
 mkdir build && cd build
 cmake -DCMAKE_INSTALL_PREFIX=$(gnuradio-config-info --prefix) ..
-sudo make install
-sudo ldconfig
+sudo cmake --install .
 ```
 
 O `cmake` instala o pacote Python `wifi_extra` em
@@ -47,7 +45,7 @@ No fim do flowgraph o bloco imprime o total:
 [wifi_pcap_sink] 3 tramas em frames.pcap (251 B) — abrir com: wireshark frames.pcap
 ```
 
-## O que está verificado (e o que não está)
+## Validação
 
 - `python/pcap_writer.py` **não depende do GNU Radio** e é o mesmo código que o
   `scripts/w08_mac.py` usa: o `results/w8_frames.pcap` foi gerado por ele e
@@ -55,6 +53,7 @@ No fim do flowgraph o bloco imprime o total:
   IPv4/UDP, canal no radiotap).
 - `scripts/check_block.py` valida a definição do bloco (chaves, parâmetros,
   `make`, classe e portos) sem instalar o GRC.
-- O compilador GRC 3.10.12 gerou o flowgraph com o bloco instalado.
-  O flowgraph escreveu três PDUs no PCAP a partir de IQ sintético.
-  O ensaio com um AP está descrito no [guião da demonstração](../docs/wiki/Demonstracao.md).
+- O GRC 3.10.12 gerou o flowgraph com o bloco instalado. Na captura do Moodle,
+  o flowgraph exportou 80 tramas com FCS válido. O Wireshark também recebeu
+  tramas durante a reprodução de uma gravação do Pluto.
+  [Guião da demonstração](../docs/wiki/Demonstracao.md)

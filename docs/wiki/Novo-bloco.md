@@ -2,16 +2,11 @@
 
 ## 1. Porquê
 
-O `flowgraphs/projeto.grc` termina num `Socket PDU`, e um socket PDU não é um
-`.pcap`: o que sai é a serialização `pmt` do PDU, com metadados, e o Wireshark
-não a abre. A solução habitual é o `wireshark_connector` do `gr-foo` — mais uma
-dependência para uma conversão de 30 linhas. A Semana 8 precisava exatamente
-desse `.pcap`, por isso a tentativa foi escrever o bloco que falta, em vez de
-instalar mais um módulo.
-
-O bloco chama-se `wifi_pcap_sink`, vive em `gr-wifi-extra/` e faz só isto: pega
-nas tramas 802.11 que chegam ao porto de mensagens e escreve-as num ficheiro
-libpcap com radiotap.
+O `Socket PDU` de `flowgraphs/projeto.grc` envia pelo TCP os bytes das
+tramas. O `wifi_pcap_sink`, em `gr-wifi-extra/`, recebe as tramas 802.11
+na porta de mensagens e escreve os cabeçalhos e os registos PCAP com
+radiotap. Assim, o Wireshark pode interpretar a saída sem uma conversão
+adicional.
 
 ## 2. O bloco
 

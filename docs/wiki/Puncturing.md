@@ -18,9 +18,9 @@ produz dois bits codificados (g₀ = 133₈, g₁ = 171₈). As restantes taxas 
 
 | Taxa | Padrão | Descarta | Conta |
 |---|---|---|---|
-| 1/2 | `1 1` | nada | 2 de 2 = 1/2 |
-| 2/3 | `1 1 1 0` | 1 de cada 4 | (3/4)·(1/2) = 2/3 |
-| 3/4 | `1 1 1 0 0 1` | 2 de cada 6 | (4/6)·(1/2) = 3/4 |
+| 1/2 | `1 1` | nada | 1 bit de informação / 2 transmitidos |
+| 2/3 | `1 1 1 0` | 1 de cada 4 | 2 bits de informação / 3 transmitidos |
+| 3/4 | `1 1 1 0 0 1` | 2 de cada 6 | 3 bits de informação / 4 transmitidos |
 
 O ganho é óbvio: a mesma trama ocupa menos símbolos OFDM (uma trama de 100 bytes
 passa de 35 símbolos em BPSK 1/2 para 23 em BPSK 3/4). O custo é menos
@@ -151,9 +151,10 @@ O puncturing é o que permite ao 802.11a oferecer oito taxas com um único códi
 convolucional: descarta-se 1 de cada 4 bits para 2/3 e 2 de cada 6 para 3/4, e o
 recetor repõe os bits em falta como rasuras. O modelo passou a descodificar o
 payload nas oito taxas, com FCS correto, em 35 a 4 símbolos por trama de 100
-bytes. O ganho de eficiência é de ~33 % em símbolos; o custo teórico em SNR
-(~1,8 dB face a 1/2) não é resolvido por esta experiência — fica medido o custo
-das constelações, que é muito maior.
+bytes. Para a mesma constelação, a passagem de 1/2 para 3/4 reduz em cerca de
+um terço o número de símbolos necessários, antes do arredondamento a símbolos
+inteiros. Os ensaios desta página não permitem isolar a diferença de SNR
+entre taxas de código.
 
 ## 9. Ficheiros
 

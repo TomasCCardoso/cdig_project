@@ -1,4 +1,4 @@
-# Semana 3 — OFDM Sync Long e correção de offset de frequência
+# Semana 3 — OFDM Sync Long e correção do desvio de frequência
 
 ## 1. Objetivos
 
@@ -124,7 +124,12 @@ Conclusões:
 
 ## 9. Conclusão
 
-O `Sync Long` faz duas coisas ao mesmo tempo: localiza o início da trama com resolução de amostra e melhora a estimativa do desvio de frequência, explorando a periodicidade de 64 amostras do LTS. Em simulação, a cadeia tolera desvios até ±600 kHz — o limite imposto pelo atraso de 16 amostras do `Sync Short`, e não pelo `Sync Long`. A segunda entrada não é um detalhe: é a memória que permite reemitir a janela já consumida, e o seu atraso tem de coincidir com `sync_length`.
+O `Sync Long` localiza o treino longo com resolução de uma amostra e refina
+a estimativa do desvio de frequência a partir da separação de 64 amostras entre
+as repetições. No ensaio em simulação, a cadeia descodificou até ±600 kHz, o
+último valor testado antes do limite de ±625 kHz imposto pelo atraso de
+16 amostras do `Sync Short`. A segunda entrada disponibiliza as amostras
+já consumidas durante a procura. O atraso deve coincidir com `sync_length`.
 
 ### Pontos em aberto (para a Semana 4)
 

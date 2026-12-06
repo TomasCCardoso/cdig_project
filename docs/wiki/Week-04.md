@@ -33,9 +33,13 @@ Detalhes que não são óbvios a ler o paper:
 - **O que acontece se não houver par?** `d_frame_start = SYNC_LENGTH` (linha 201). O `COPY` começa então no fim da janela e a trama é perdida — é o caso de falha "silenciosa" que se observa a 4 dB.
 - **O corte do prefixo cíclico** é `rel < 128 || ((rel-128) % 80) > 15` (linha 139): os dois símbolos de treino passam inteiros e, a partir daí, cada símbolo perde as primeiras 16 amostras.
 
-## 4. Porque é que uma amostra de erro não estraga nada
+## 4. Efeito de um pequeno erro de alinhamento
 
-O prefixo cíclico de 16 amostras existe precisamente para absorver desalinhamentos residuais: um deslocamento circular de menos de 16 amostras dentro do símbolo não destrói a ortogonalidade das subportadoras, apenas introduz uma rampa de fase linear em frequência. Como a estimativa do canal `H[k]` é feita com os LTS que sofreram o **mesmo** deslocamento, a rampa cancela-se na divisão.
+O prefixo cíclico de 16 amostras dá margem para pequenos erros de alinhamento.
+Quando a janela da FFT ainda corresponde a uma versão circularmente deslocada
+do mesmo símbolo, surge uma rampa de fase ao longo das subportadoras. No
+ensaio, o treino longo e os dados sofreram o mesmo deslocamento. Nessa
+condição, a rampa cancela-se ao dividir pela estimativa do canal `H[k]`.
 
 Além disso, a referência `LONG` de `sync_long.cc` está desviada de uma amostra em relação à IFFT da sequência frequencial ±1:
 

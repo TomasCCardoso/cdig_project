@@ -67,7 +67,7 @@ ieee802_11_decode_mac ──out──> ieee802_11_parse_mac ──> network_sock
 | Parâmetro do bloco | Valor | Porquê |
 |---|---|---|
 | `file` | `pcap_file` | `results/wifi_frames.pcap` na raiz do projeto |
-| `channel_freq` | `5.18e9` | canal 36, o da captura por omissão (muda com a captura) |
+| `channel_freq` | `center_freq` (`5.18e9` por omissão) | Usa a mesma frequência que o equalizador. Para as gravações do Pluto, usar `2437e6`. |
 | `strip_fcs` | `No` | o `decode_mac` já entrega a trama sem os 4 bytes do FCS |
 | `append` | `No` | cada execução reescreve o ficheiro |
 
@@ -123,11 +123,9 @@ nem prova que o flowgraph corre.
   próprio script) ou cria a pasta que o caminho relativo implica.
 - **O `Throttle` a 200 kS/s.** Era um dos problemas encontrados na Semana 1
   (secção 4): estrangula o flowgraph a 1 % da taxa e muda o que se vê no tempo.
-- **O `Socket PDU` não dá um `.pcap` directamente.** O que sai é a serialização
-  `pmt` do PDU, com metadados; para abrir no Wireshark é preciso converter ou
-  usar o `wireshark_connector` do `gr-foo`. Para não trazer essa dependência,
-  este projeto tem o bloco `wifi_pcap_sink`: liga-se à saída do `decode_mac` e
-  escreve o `.pcap` — ver [Novo-bloco](Novo-bloco.md).
+- O `Socket PDU` envia os bytes da trama pelo TCP. Para o Wireshark, a saída
+  `wifi_pcap_sink` acrescenta o cabeçalho PCAP, o radiotap e um registo por
+  trama validada pelo `decode_mac`. [Novo-bloco](Novo-bloco.md)
 - **Nenhuma trama chega ao MAC.** Antes de mais, confirma que o `c[n]` tem
   patamares: se a deteção falha, o resto da cadeia nunca arranca. Depois olha
   para o limiar do `Sync Short` (Semana 2).

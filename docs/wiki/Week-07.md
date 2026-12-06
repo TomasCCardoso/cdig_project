@@ -125,15 +125,14 @@ Leitura:
 | com descrambling | 0,000 | ok |
 | sem descrambling | 0,504 | falha |
 
-Sem o descrambler, metade dos bits saem invertidos — é o esperado, porque o XOR
-com o LFSR é essencialmente aleatório e o resultado é ruído binário. O CRC não
-tem qualquer hipótese: falha sempre.
+Sem o descrambler, cerca de metade dos bits saiu invertida no ensaio. A
+sequência do LFSR continuava aplicada ao payload e o FCS falhou.
 
 O CRC como detetor: em 4 SNRs baixas (4, 6, 8 e 10 dB) e 10 realizações, houve
-**35 tramas com erros e nenhuma foi aceite**. A probabilidade de um erro passar
-por acaso é 2⁻³² ≈ 2,3×10⁻¹⁰, portanto em ~35 tentativas o valor esperado de
-falsos positivos é 8×10⁻⁹. Isto é o que faz do FCS a única verificação fiável no
-fim da cadeia: a paridade do SIGNAL pode passar por acaso (1 bit), o CRC não.
+**35 tramas com erros e nenhuma foi aceite**. Para erros cujo resíduo se possa
+modelar como uniforme, a probabilidade de passar pelo CRC-32 por acaso é
+aproximadamente 2⁻³². A paridade de um bit do SIGNAL verifica o cabeçalho
+com uma proteção mais limitada.
 
 ## 7. Experiência 4 — comprimento do PSDU
 
@@ -182,7 +181,7 @@ A cadeia do recetor fica fechada: os 48 símbolos por símbolo OFDM passam por
 decisão dura, desentrelaçamento, Viterbi, descrambling, corte do SERVICE e
 verificação do FCS, e saem como PSDU byte a byte. Em simulação, uma trama de 100
 bytes descodifica sem erros a partir de ~15 dB (BPSK 1/2), ~21 dB (QPSK 1/2) e
-~30 dB (16-QAM 1/2), e o CRC nunca aceitou uma trama errada.
+~30 dB (16-QAM 1/2). No ensaio publicado, nenhuma trama errada passou o CRC.
 
 As medições desta página são todas de taxa 1/2. O *puncturing*, que dá as taxas
 3/4 e 2/3 a partir do mesmo código, está na página

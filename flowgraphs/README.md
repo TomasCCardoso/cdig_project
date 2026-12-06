@@ -1,7 +1,5 @@
 # Flowgraphs
 
-Flowgraphs disponíveis:
-
 | Ficheiro | O que é |
 |---|---|
 | `projeto.grc` | recebe uma captura IQ de `captures/` e corre a cadeia do módulo até ao MAC |
@@ -14,16 +12,16 @@ usar `scripts/rx_gnuradio.py` para ler um ficheiro IQ ou ligar diretamente o
 Pluto ao descodificador e à saída PCAP. Para `projeto_pcap.grc` e
 `pluto_rx.grc`, os caminhos por omissão são relativos a `flowgraphs/`.
 
-Para gravar com o Pluto: abre o `pluto_rx.grc`, ajusta `freq` (2437e6 = canal 6,
-5180e6 = canal 36), `gain` e `n_samples`, e corre com F6 — escreve
-`captures/pluto_rx.bin`, já no formato que o `plot_autocorr.py` e o `projeto.grc`
-lem. Detalhes em [`docs/wiki/Pluto.md`](../docs/wiki/Pluto.md#51-alternativa-o-mesmo-com-o-grc-pluto_rxgrc).
+Para gravar com o Pluto, abrir `pluto_rx.grc`, ajustar `freq`, `gain` e
+`n_samples` e executar com F6. O ficheiro sai em `captures/pluto_rx.bin`,
+no formato esperado pelo `plot_autocorr.py` e pelo `projeto.grc`.
+[Guia do Pluto](../docs/wiki/Pluto.md#51-alternativa-o-mesmo-com-o-grc-pluto_rxgrc)
 
 Abre o `projeto.grc` no GNU Radio Companion 3.10 e corre com F6. O `File Source`
 lê `captures/Sample1_20MHz_Channel36.bin` por omissão (caminho relativo à raiz do
-projeto; a captura não vai para o git); para usares outra captura — por exemplo
-uma tua do ADALM-PLUTO — muda só o campo `File` desse bloco. As saídas são
-`results/c_gr.bin` (o `c[n]` em float) e um `Socket PDU` TCP na porta 12345.
+projeto). Para usar uma gravação do Pluto a 2,437 GHz, mudar o campo `File`
+e a frequência do equalizador. Em `projeto_pcap.grc`, usar a variável
+`center_freq` para atualizar também o canal indicado no PCAP.
 
 Os blocos, os parâmetros que se mexem e o que verificar estão em
 [`docs/wiki/Flowgraphs.md`](../docs/wiki/Flowgraphs.md).
