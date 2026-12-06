@@ -22,7 +22,7 @@ repetir a cadeia física.
 
 ### Ensaio já reproduzido
 
-Com GNU Radio 3.10.12 e `gr-ieee802-11` (commit `ad0598e`), foram ensaiadas
+Com GNU Radio 3.10.12 e `gr-ieee802-11`, foram ensaiadas
 quatro tramas sintéticas sem ruído, com frequência nominal de 5180 MHz.
 O flowgraph gerado pelo GRC exportou três tramas na configuração por omissão.
 Com o recetor de linha de comandos e limiar 0,9, o TShark identificou o beacon
