@@ -136,11 +136,9 @@ pelo pipe.
 
 ### Ensaio com as gravações do Pluto
 
-Foram analisadas as nove gravações entregues na pasta
-`wifi_FEUPParkingLot_3_dez_2026_3`. Cada ficheiro contém 65 536 000 posições
-`complex64`, equivalentes a 3,2768 s de amostras a 20 MS/s. O operador confirmou
-que alterou apenas o número de amostras em `pluto_rx.grc`. Nas nove gravações
-usou 2,437 GHz (canal 6), 20 MS/s e ganho RX manual de 40 dB. A variável
+Foram analisadas nove gravações. Cada ficheiro contém 65 536 000 posições
+`complex64`, equivalentes a 3,2768 s de amostras a 20 MS/s. Nas nove gravações
+usou-se 2,437 GHz (canal 6), 20 MS/s e ganho RX manual de 40 dB. A variável
 `bandwidth` estava definida em 20 MHz e a fonte Pluto usava o filtro em modo
 `Auto`.
 
