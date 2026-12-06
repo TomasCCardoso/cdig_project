@@ -32,7 +32,9 @@ Ver [docs/PLANO.md](docs/PLANO.md) e o [relatório consolidado das semanas 1–8
 
 O [guião da demonstração](docs/wiki/Demonstracao.md) inclui o teste de ponta a
 ponta com amostras sintéticas, o código para receber IQ gravado ou usar o Pluto
-em direto e as medições a completar em bancada.
+em direto e as medições a completar em bancada. As respostas às perguntas do guia
+de iteração, semana a semana, estão em
+[docs/GUIA-PERGUNTAS.md](docs/GUIA-PERGUNTAS.md).
 
 ## Referência
 B. Bloessl, M. Segata, C. Sommer, F. Dressler, *An IEEE 802.11a/g/p OFDM Receiver for GNU Radio*, SRIF'13.
