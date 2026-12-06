@@ -34,8 +34,7 @@ O modelo NumPy cobre as oito taxas em simulação, incluindo o *puncturing*.
 Nos ensaios com amostras gravadas, o GNU Radio recuperou 80 tramas do Moodle
 na configuração de referência e 1 600 tramas no conjunto das nove gravações
 do Pluto. O Wireshark apresentou 523 tramas durante a reprodução da primeira
-gravação da biblioteca. Falta comparar ganhos físicos e testar a receção
-com o rádio ligado durante a demonstração.
+gravação da biblioteca.
 
 Há também um bloco novo de GNU Radio, `wifi_pcap_sink`, em `gr-wifi-extra/`, que escreve esse `.pcap` dentro do flowgraph — ver [Novo-bloco](Novo-bloco.md).
 
