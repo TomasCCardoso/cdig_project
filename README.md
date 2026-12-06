@@ -31,8 +31,7 @@ Ver [docs/PLANO.md](docs/PLANO.md) e o [relatório consolidado das semanas 1–8
 
 A cadeia GNU Radio foi validada com amostras sintéticas, a gravação do Moodle
 e nove gravações do Pluto. O Wireshark recebeu tramas durante a reprodução
-de uma dessas gravações. A receção durante a apresentação e a comparação
-entre ganhos físicos ficam por testar. [Guião da demonstração](docs/wiki/Demonstracao.md)
+de uma dessas gravações. [Guião da demonstração](docs/wiki/Demonstracao.md)
 
 ## Referência
 B. Bloessl, M. Segata, C. Sommer, F. Dressler, *An IEEE 802.11a/g/p OFDM Receiver for GNU Radio*, SRIF'13.
